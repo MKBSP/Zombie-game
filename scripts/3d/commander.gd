@@ -24,6 +24,7 @@ extends Node3D
 const Z := preload("res://scripts/3d/zombie_3d.gd")
 const Fog := preload("res://scripts/3d/commander_fog.gd")
 const Map := preload("res://scripts/3d/commander_map.gd")
+const Hud := preload("res://scripts/ui/hud_commander.gd")
 const Npc := preload("res://scripts/3d/npc_3d.gd")
 const Crate := preload("res://scripts/3d/loot_crate.gd")
 const B := preload("res://scripts/balance.gd")
@@ -72,14 +73,12 @@ var _merges: Array = []     # {zombies, kind, t (-1 walking), dur, point}
 var _fade := {}             # building MeshInstance3D -> current fade
 var _fp_layers: Array = []
 var _hud: CanvasLayer
-var _status: Label
-var _event: Label
+var _panel: Hud              # the bottom panel, feed, groups (scripts/ui/hud_commander.gd)
 var _banner: Label
 var _box: Panel
 var _region: NavigationRegion3D
 var _fog: Fog
 var _map: Map
-var _event_t := 0.0
 
 
 func _ready() -> void:
@@ -118,8 +117,8 @@ func _ready() -> void:
 		add_child(_fog)
 		_fog.setup(city, _cam)
 		_map = Map.new()
-		_hud.add_child(_map)
-		_map.setup(self, _fog)
+		_panel.set_map(_map)
+		_map.setup(self, _fog, Hud.U * 268.0)
 	var gs := get_node_or_null("/root/GameState")
 	set_active(start_active or (gs != null and gs.role == GS.Role.ZOMBIE))
 
@@ -197,7 +196,7 @@ func _hook(z: Node) -> void:
 	z.died.connect(func(dz): selected.erase(dz))
 	z.bit.connect(func(_z, t, dmg):
 		_ping(t.global_position, Color(1, 0.1, 0.1), 1.0)
-		_say("%s bitten (-%d)" % [t.name, dmg]))
+		_say("%s bitten (-%d)" % [t.name, dmg], t.global_position, UIStyle.HEMORRHAGE))
 
 
 ## TAB: commander <-> first-person shooter.
@@ -293,6 +292,7 @@ func _key(e: InputEventKey) -> void:
 			_rally_armed = true
 			_say("Rally: right-click where the horde goes")
 		KEY_HOME: _yaw_target = roundf(_yaw / TAU) * TAU
+		KEY_F1: _panel.toggle_help()
 
 
 ## How much one input event zooms (x the camera distance; 1.0 = not a zoom): the
@@ -363,9 +363,6 @@ func _mouse_button(e: InputEventMouseButton) -> void:
 
 func _process(delta: float) -> void:
 	_update_merges(delta)
-	_event_t -= delta
-	if _event_t <= 0.0:
-		_event.text = ""
 	if not active:
 		return
 	_pan(delta)
@@ -380,7 +377,6 @@ func _process(delta: float) -> void:
 	_cam.global_position = _cam.global_position.lerp(pos, minf(delta * 12.0, 1.0)) if _cam.current else pos
 	_cam.look_at(_focus, Vector3.UP)
 	_update_fades(delta)
-	_update_status()
 
 
 func _pan(delta: float) -> void:
@@ -399,8 +395,8 @@ func _pan(delta: float) -> void:
 		_yaw_target -= delta * 1.6
 	var mp := get_viewport().get_mouse_position()
 	var vs := get_viewport().get_visible_rect().size
-	var on_map := _map != null and _map.get_global_rect().has_point(mp)
-	if DisplayServer.window_is_focused() and Rect2(Vector2.ZERO, vs).has_point(mp) and not _dragging and not on_map:
+	var on_hud := _panel.over_hud(mp)  # the bottom panel sits on the bottom edge
+	if DisplayServer.window_is_focused() and Rect2(Vector2.ZERO, vs).has_point(mp) and not _dragging and not on_hud:
 		if mp.x < EDGE_PX: dir.x -= 1
 		if mp.x > vs.x - EDGE_PX: dir.x += 1
 		if mp.y < EDGE_PX: dir.y -= 1
@@ -551,7 +547,7 @@ func hear_gunshot(pos: Vector3) -> void:
 	_ping(pos, Color(1.0, 0.55, 0.1), 5.0)
 	if _map:
 		_map.hear(pos)
-	_say("Gunshot")
+	_say("Gunshot", pos, UIStyle.LURE_YELLOW)
 
 
 # --- view ---------------------------------------------------------------------------
@@ -617,26 +613,9 @@ func _build_hud() -> void:
 	_hud = CanvasLayer.new()
 	_hud.layer = 6
 	add_child(_hud)
-	var help := Label.new()
-	help.position = Vector2(14, 10)
-	help.text = "ZOMBIE COMMANDER  (TAB: shooter)\nWASD/edge pan · Q/E or MMB-drag rotate · HOME north · scroll/pinch or -/= zoom\nMap (top right): LMB look there · RMB send selection\nLMB select / box (SHIFT add) · CTRL+A all · RMB move / attack\nCTRL+1-9 save group · 1-9 recall · ESC clear"
-	_outline(help)
-	_hud.add_child(help)
-	_status = Label.new()
-	_status.anchor_top = 1.0
-	_status.anchor_bottom = 1.0
-	_status.offset_left = 14
-	_status.offset_top = -70
-	_outline(_status)
-	_hud.add_child(_status)
-	_event = Label.new()
-	_event.anchor_top = 1.0
-	_event.anchor_bottom = 1.0
-	_event.offset_left = 14
-	_event.offset_top = -100
-	_outline(_event)
-	_event.modulate = Color(1, 0.85, 0.4)
-	_hud.add_child(_event)
+	_panel = Hud.new()
+	_panel.cmd = self
+	_hud.add_child(_panel)
 	_banner = Label.new()
 	_banner.set_anchors_preset(Control.PRESET_CENTER)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -645,35 +624,6 @@ func _build_hud() -> void:
 	_banner.add_theme_font_size_override("font_size", 40)
 	_outline(_banner)
 	_hud.add_child(_banner)
-	var col := VBoxContainer.new()
-	col.anchor_left = 1.0
-	col.anchor_right = 1.0
-	col.anchor_top = 1.0
-	col.anchor_bottom = 1.0
-	col.offset_left = -190
-	col.offset_right = -14
-	col.offset_top = -390
-	col.offset_bottom = -14
-	col.alignment = BoxContainer.ALIGNMENT_END
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.add_child(col)
-	for b in [
-		["Aggressive (Z)", func(): _combat(Z.Combat.AGGRESSIVE)],
-		["Hold (X)", func(): _combat(Z.Combat.HOLD)],
-		["Free (C)", func(): _movement(Z.Movement.FREE, 0)],
-		["Patrol (V)", func(): _movement(Z.Movement.PATROL, 0)],
-		["Flee: sight (B)", func(): _movement(Z.Movement.FLEE, Z.FleeTrigger.ON_SIGHT)],
-		["Flee: hit", func(): _movement(Z.Movement.FLEE, Z.FleeTrigger.ON_DAMAGE)],
-		["Flee: idle", func(): _movement(Z.Movement.FLEE, Z.FleeTrigger.IDLE)],
-		["Merge 2 > fast (F)", func(): _merge(Z.Variant.FAST)],
-		["Merge 3 > fat (T)", func(): _merge(Z.Variant.FAT)],
-		["Rally all (G)", func(): _key_rally()],
-	]:
-		var btn := Button.new()
-		btn.text = b[0]
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.pressed.connect(b[1])
-		col.add_child(btn)
 	_box = Panel.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.3, 1.0, 0.35, 0.12)
@@ -688,28 +638,6 @@ func _build_hud() -> void:
 func _key_rally() -> void:
 	_rally_armed = true
 	_say("Rally: right-click where the horde goes")
-
-
-func _update_status() -> void:
-	var n := {}
-	var hp := 0.0
-	for z in selected:
-		n[Z.NAMES[z.variant]] = n.get(Z.NAMES[z.variant], 0) + 1
-		hp += float(z.hp) / z.max_hp
-	var parts := []
-	for k in n:
-		parts.append("%d %s" % [n[k], k])
-	var facing: String = ["N", "NW", "W", "SW", "S", "SE", "E", "NE"][posmod(roundi(_yaw / (PI / 4)), 8)]
-	var t := "Facing %s · horde %d · selected %d" % [facing, _units().size(), selected.size()]
-	if not selected.is_empty():
-		var z0 = selected[0]
-		t += " (%s) · HP %d%% · %s · %s" % [", ".join(parts), roundi(hp / selected.size() * 100.0),
-				"Aggressive" if z0.combat_stance == Z.Combat.AGGRESSIVE else "Hold",
-				["Free", "Flee", "Patrol"][z0.movement_mode]]
-	for mg in _merges:
-		if mg.t >= 0.0:
-			t += "\nMerging -> %s %d%%" % [Z.NAMES[mg.kind], roundi(mg.t / mg.dur * 100.0)]
-	_status.text = t
 
 
 # --- helpers ------------------------------------------------------------------------
@@ -772,9 +700,10 @@ static func _spiral(i: int, spacing: float) -> Vector3:
 	return Vector3(cos(a), 0, sin(a)) * spacing * sqrt(i)
 
 
-func _say(t: String) -> void:
-	_event.text = t
-	_event_t = 2.5
+## A line in the HUD's event feed; `at` adds its map square.
+func _say(t: String, at := Vector3.INF, col := UIStyle.ASH) -> void:
+	if _panel:
+		_panel.event(t, col, at)
 
 
 func _outline(l: Label) -> void:

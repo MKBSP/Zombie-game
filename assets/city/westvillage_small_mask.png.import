@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3afia6ny5858"
 path.s3tc="res://.godot/imported/westvillage_small_mask.png-39d2b1b81c15f82bb86a685683108a4d.s3tc.ctex"
+path.etc2="res://.godot/imported/westvillage_small_mask.png-39d2b1b81c15f82bb86a685683108a4d.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/city/westvillage_small_mask.png"
-dest_files=["res://.godot/imported/westvillage_small_mask.png-39d2b1b81c15f82bb86a685683108a4d.s3tc.ctex"]
+dest_files=["res://.godot/imported/westvillage_small_mask.png-39d2b1b81c15f82bb86a685683108a4d.s3tc.ctex", "res://.godot/imported/westvillage_small_mask.png-39d2b1b81c15f82bb86a685683108a4d.etc2.ctex"]
 
 [params]
 

@@ -8,9 +8,14 @@ extends Node3D
 ##                  presets, carryable lights (G grabs and drops), facade sliders.
 ##   facades (south) every city facade variant on the real city shader.
 ##   survivors (east) three survivors and three crates in the open.
+##   stations (west) training dummies, a surface wall, a zombie pen the
+##                  commander controls; yellow posts (E) reset them.
+##   gym (south-west) firing range, doorways, stairs, slopes, a timed 50 m track.
+##   stage (south-east) P opens a picker: any zoo exhibit, alone on a turntable.
+##                  Zoo and stage share one list (_catalogue / _make).
 ## The shared rig (scenes/game/rig.tscn) gives the shooter, commander, HUDs and
 ## the ESC menu, whose "Go to" list calls areas() / go().
-## Plan: docs/superpowers/plans/2026-11-25-3d-game.md, phase 2.
+## Plan: docs/superpowers/plans/2026-11-25-3d-game.md, phases 2 and 3.
 
 const Prop3D := preload("res://scripts/3d/prop_3d.gd")
 const Fire3D := preload("res://scripts/3d/fire_3d.gd")
@@ -20,6 +25,7 @@ const ZombieBody := preload("res://scripts/3d/zombie_body.gd")
 const Npc := preload("res://scripts/3d/npc_3d.gd")
 const Crate := preload("res://scripts/3d/loot_crate.gd")
 const Pickup3D := preload("res://scripts/3d/pickup_3d.gd")
+const Z := preload("res://scripts/3d/zombie_3d.gd")
 const BUILDING := preload("res://shader/city_building.gdshader")
 const GRID := preload("res://shader/grid_floor.gdshader")
 
@@ -30,7 +36,39 @@ const AREAS := {
 	"ZOO": [Vector3(0, 0, -6), 0.0],
 	"FACADE WALL": [Vector3(0, 0, 18), PI],
 	"SURVIVORS + CRATES": [Vector3(46, 0, 0), -PI / 2],
+	"DUMMIES + SURFACES": [Vector3(-55, 0, -10), PI / 2],
+	"ZOMBIE PEN": [Vector3(-75.5, 1.25, -50), PI / 2],  # on the viewing platform
+	"GYM": [Vector3(-54, 0, 42), PI / 2],
+	"STAGE": [Vector3(80, 0, 68), 0.0],  # 8 m south of STAGE, facing it
 }
+const STAGE := Vector3(80, 0, 60)
+## Zoo rows with a fixed z; the rest (props) follow on from z = -40.
+const ZOO_Z := {"CHARACTERS": -10.0, "WEAPONS": -16.0, "STREET LIGHTS": -30.0}
+const ZOMBIES := ["standard", "fast", "fat", "master"]  # zombie_3d Variant order
+## Stage spotlights: [label, offset from the stage centre]. All aim at the
+## exhibit's middle, and the ring grows with the exhibit (_place_spots). The last
+## two move (_process): ORBIT circles the stage, SWEEP swings like a searchlight.
+const SPOTS := [["front", Vector3(0, 2.2, 5)], ["front left", Vector3(-3.5, 3.5, 3.5)],
+	["left", Vector3(-5, 2.2, 0)], ["back left", Vector3(-3.5, 4, -3.5)], ["back", Vector3(0, 3, -5)],
+	["back right", Vector3(3.5, 4, -3.5)], ["right", Vector3(5, 2.2, 0)], ["front right", Vector3(3.5, 3.5, 3.5)],
+	["top", Vector3(0, 7, 0.3)], ["floor, pointing up", Vector3(0, 0.15, 2.5)],
+	["orbit", Vector3(0, 3, 5)], ["searchlight sweep", Vector3(0, 9, -7)]]
+const ORBIT := 10
+const SWEEP := 11
+const SURFACES := [["ground", Color(0.45, 0.42, 0.38)], ["wall", Color(0.6, 0.58, 0.55)], ["metal", Color(0.35, 0.4, 0.45)],
+	["glass", Color(0.6, 0.75, 0.8)], ["wood", Color(0.5, 0.34, 0.2)], ["flesh", Color(0.55, 0.3, 0.3)]]
+
+
+## A post you use with E (viewmodel.gd: anything with use() / use_label()).
+class Post extends StaticBody3D:
+	var text := ""
+	var action: Callable
+
+	func use() -> void:
+		action.call()
+
+	func use_label() -> String:
+		return text
 ## Weapon models fitted to a real length (m), as pickup_3d / npc_3d do.
 const WEAPON_LEN := {pistol = 0.22, uzi = 0.4, shotgun = 0.95, rifle = 1.1, bat = 0.85, fp_arms = 0.7}
 ## Hit FX per street prop (default metal); vehicles are all metal.
@@ -56,6 +94,20 @@ var _facade_mats: Array = []
 var _panel: CanvasLayer
 var _sliders := {}
 var _carry: Node3D = null
+var _dummies: Node3D
+var _pen: Array = []
+var _concrete: StandardMaterial3D
+var _track_t := -1.0
+var _track_from := ""
+var _track_sign: Label3D
+var _cat: Array          # [group, label, kind, arg] per exhibit, see _catalogue()
+var _picker: CanvasLayer
+var _turntable: Node3D
+var _stage_sign: Label3D
+var _stage_spin := true
+var _spots: Array = []   # SpotLight3D per SPOTS entry
+var _spot_k := 1.0       # ring scale for the shown exhibit
+var _spot_mid := 1.0     # height the spots aim at
 
 
 # ------------------------------------------------------------------ setup
@@ -71,6 +123,8 @@ func _enter_tree() -> void:
 	_build_facades()
 	_wall("Building_cover_a", Vector3(72, 0, -12), Vector3(0.4, 3.0, 24.0))
 	_wall("Building_cover_b", Vector3(60, 0, -14), Vector3(12.0, 3.0, 0.4))
+	_build_stations()
+	_build_gym()
 
 
 func _ready() -> void:
@@ -85,9 +139,11 @@ func _ready() -> void:
 	_loot = Node3D.new()
 	_loot.name = "Loot"
 	add_child(_loot)
+	_cat = _catalogue()
 	_build_zoo()
 	_lookdev_stand(Vector3(-5, 0, 3))
 	_build_panel()
+	_build_stage()
 	go("LIGHTING LAB")
 	(func() -> void: _moon().light_energy = _sliders.moon.value).call_deferred()
 	_after_navmesh()
@@ -106,6 +162,8 @@ func _after_navmesh() -> void:
 		npc.position = Vector3(54, 0, -5 + i * 5)
 		add_child(npc)
 	_reset_loot()
+	_reset_dummies()
+	_reset_pen()
 
 
 ## Crates by the survivors, plus the zoo's loot row (closed crate, opened crate,
@@ -256,75 +314,296 @@ func _facade(n: int, at: Vector3, length: float, height: float, seed: float, see
 	_city.add_child(mi)
 
 
+# ------------------------------------------------- stations (phase 3)
+
+func _build_stations() -> void:
+	_concrete = StandardMaterial3D.new()
+	_concrete.albedo_color = Color(0.55, 0.54, 0.52)
+	_concrete.roughness = 0.95
+	# training dummies: no AI, shoot parts off (zombie_3d `dummy`)
+	_sign("BODY PARTS", Vector3(-66, 0, -27), 1.4)
+	_sign("shoot an arm or leg off. no legs = it crawls", Vector3(-62, 0, -13), 0.4)
+	_post("reset the dummies", Vector3(-57, 0, -14), _reset_dummies)
+	_dummies = Node3D.new()
+	_dummies.name = "Dummies"
+	# the surface wall: one panel per ImpactFx surface
+	_sign("SURFACES", Vector3(-66, 0, -6), 1.4)
+	for i in SURFACES.size():
+		var z := -3.0 + i * 2.6
+		var b := _box("Surface_" + SURFACES[i][0], Vector3(-66, 1.2, z), Vector3(0.3, 2.4, 2.2), SURFACES[i][1])
+		b.set_meta("surface", SURFACES[i][0])
+		_sign(SURFACES[i][0], Vector3(-64.6, 0, z))
+	# zombie pen: low, thick walls you see over but they can't cross or reach
+	# across; a tall block (a "Building", so it blocks their sight) to hide behind
+	var pen := [Vector3(-90, 0, -61), Vector3(-90, 0, -39), Vector3(-101, 0, -50), Vector3(-79, 0, -50)]
+	var sizes := [Vector3(24, 1.4, 2), Vector3(24, 1.4, 2), Vector3(2, 1.4, 20), Vector3(2, 1.4, 20)]
+	for i in 4:
+		_box("PenWall", pen[i] + Vector3(0, 0.7, 0), sizes[i], _concrete.albedo_color)
+	_wall("Building_pen_hide", Vector3(-74, 0, -42), Vector3(3, 4, 3))
+	# a platform to watch from (eye over the wall), up a 15 degree ramp from the north
+	_box("PenStand", Vector3(-75.5, 0.6, -50), Vector3(3, 1.2, 4), _concrete.albedo_color)
+	var a := deg_to_rad(15.0)
+	var ramp := 1.2 / sin(a)
+	_box("PenRamp", Vector3(-75.5, ramp / 2 * sin(a), -52 - ramp * cos(a) + ramp / 2 * cos(a)), Vector3(2, 0.2, ramp), _concrete.albedo_color, -a)
+	_sign("ZOMBIE PEN", Vector3(-72, 0, -60), 1.4)
+	_sign("watch from the platform. they chase what they see;\nhide behind the block and they search, then give up.\nCOMMANDER (ESC menu): these three are yours, you see what they see",
+		Vector3(-71, 0, -57), 0.4)
+	_post("reset the pen", Vector3(-72.5, 0, -54), _reset_pen)
+	_sign("SURVIVORS: walk into one to recruit. E hands over a heavy gun. they shoot what you shoot", Vector3(50, 0, -9), 0.4)
+
+
+func _reset_dummies() -> void:
+	if _dummies.get_parent() == null:
+		add_child(_dummies)
+	for c in _dummies.get_children():
+		c.queue_free()
+	var v := [Z.Variant.STANDARD, Z.Variant.FAT, Z.Variant.MASTER]
+	for i in 3:
+		var z = Z.new()
+		z.variant = v[i]
+		z.dummy = true
+		z.position = Vector3(-66, 0, -24 + i * 4)
+		z.rotation.y = -PI / 2  # faces the walkway (+X)
+		_dummies.add_child(z)
+
+
+func _reset_pen() -> void:
+	for z in _pen:
+		if is_instance_valid(z):
+			z.queue_free()
+	_pen.clear()
+	var cmd := get_node("Rig/Commander")
+	var v := [Z.Variant.STANDARD, Z.Variant.FAST, Z.Variant.FAT]
+	for i in 3:
+		var z = Z.new()
+		z.variant = v[i]
+		z.position = Vector3(-94 + i * 4, 0, -50)
+		cmd.add_zombie(z)  # the commander's horde: orderable, and its eyes
+		_pen.append(z)
+
+
+func _post(text: String, at: Vector3, action: Callable) -> void:
+	var p := Post.new()
+	p.text = text
+	p.action = action
+	p.collision_layer = 64  # viewmodel.INTERACT_LAYER: only the E ray sees it
+	p.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(0.5, 1.3, 0.5)
+	shape.position.y = 0.65
+	p.add_child(shape)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.25, 1.2, 0.25)
+	mi.mesh = bm
+	mi.position.y = 0.6
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.95, 0.75, 0.1)
+	m.emission_enabled = true
+	m.emission = Color(0.95, 0.75, 0.1)
+	m.emission_energy_multiplier = 0.4  # findable at night
+	mi.material_override = m
+	p.add_child(mi)
+	p.position = at
+	_city.add_child(p)
+
+
+## A solid box (StaticBody3D, layer 1) with a plain colour, under City.
+func _box(n: String, center: Vector3, size: Vector3, color: Color, rot_x := 0.0) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = n
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = size
+	body.add_child(shape)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.9
+	mi.material_override = m
+	body.add_child(mi)
+	body.position = center
+	body.rotation.x = rot_x
+	_city.add_child(body)
+	return body
+
+
+# ------------------------------------------------------------ gym (phase 3)
+
+func _build_gym() -> void:
+	var grey := Color(0.62, 0.61, 0.58)
+	# firing range: shoot west from the line at x = -55
+	_sign("FIRING RANGE", Vector3(-56, 0, 36), 1.4)
+	_box("RangeLine", Vector3(-55, 0.01, 42), Vector3(0.15, 0.02, 8), Color(0.9, 0.8, 0.1))
+	for d: int in [5, 10, 20, 40]:
+		for k in 3:  # three boards per distance, a body width apart
+			var b := _box("Board", Vector3(-55 - d, 0.9, 39.5 + k * 2.5), Vector3(0.1, 1.8, 0.5), Color(0.8, 0.45, 0.15))
+			b.set_meta("surface", "wood")
+		_sign("%d m" % d, Vector3(-55 - d, 0, 46.5))
+	# doorways in one wall, 2.1 m high, with a lintel to 3 m
+	_sign("DOORWAYS", Vector3(-58, 0, 52), 1.4)
+	var x := -100.0
+	for w: float in [0.8, 0.9, 1.2, 2.0]:
+		_box("DoorWall", Vector3(x + 1.5, 1.5, 54), Vector3(3, 3, 0.3), grey)
+		x += 3.0
+		_box("Lintel", Vector3(x + w / 2, 2.55, 54), Vector3(w, 0.9, 0.3), grey)
+		_sign("%.1f m" % w, Vector3(x + w / 2, 0, 53))
+		x += w
+	_box("DoorWall", Vector3(x + 1.5, 1.5, 54), Vector3(3, 3, 0.3), grey)
+	# stairs: six steps each, 0.35 m treads, rising south (+Z)
+	_sign("STAIRS", Vector3(-58, 0, 60), 1.4)
+	x = -98.0
+	for h: float in [0.15, 0.2, 0.25, 0.3, 0.4]:
+		for i in 6:
+			var top := h * (i + 1)
+			_box("Step", Vector3(x, top / 2, 60 + 0.35 * i + 0.175), Vector3(1.5, top, 0.35), grey)
+		_sign("%.2f m steps" % h, Vector3(x, 0, 59))
+		x += 4.0
+	# slopes: 6 m ramps rising south
+	_sign("SLOPES", Vector3(-58, 0, 70), 1.4)
+	x = -98.0
+	for deg: float in [10, 20, 30, 40, 50]:
+		var a := deg_to_rad(deg)
+		_box("Ramp", Vector3(x, 3.0 * sin(a), 70 + 3.0 * cos(a)), Vector3(2, 0.2, 6), grey, -a)
+		_sign("%d deg" % int(deg), Vector3(x, 0, 69))
+		x += 4.0
+	# 50 m track, marked every 5 m, timed between the two end lines
+	_sign("50 M TRACK", Vector3(-58, 0, 84), 1.4)
+	for i in 11:
+		var lx := -100.0 + i * 5.0
+		_box("TrackMark", Vector3(lx, 0.01, 88), Vector3(0.12, 0.02, 3), Color.WHITE if i % 10 else Color(0.9, 0.8, 0.1))
+		_sign("%d m" % (i * 5), Vector3(lx, 0, 90.2))
+	_track_sign = Label3D.new()
+	_track_sign.text = "RUN FROM ONE YELLOW LINE TO THE OTHER"
+	_track_sign.font = UIStyle.font(UIStyle.FONT_MONO)
+	_track_sign.font_size = 64
+	_track_sign.pixel_size = 0.008
+	_track_sign.outline_size = 12
+	_track_sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_track_sign.position = Vector3(-75, 2.5, 88)
+	_city.add_child(_track_sign)
+	for end in [["W", -100.0], ["E", -50.0]]:
+		var a := Area3D.new()
+		a.collision_layer = 0
+		a.collision_mask = 1  # the shooter's body
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = Vector3(0.3, 3, 3)
+		a.add_child(shape)
+		a.position = Vector3(end[1], 1.5, 88)
+		a.body_entered.connect(_on_track_line.bind(end[0]))
+		_city.add_child(a)
+
+
+## Crossing one end line starts the clock; crossing the other stops it.
+func _on_track_line(body: Node3D, end: String) -> void:
+	if not body.is_in_group("shooter"):
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if _track_t < 0.0 or _track_from == end:
+		_track_t = now
+		_track_from = end
+		_track_sign.text = "GO"
+		return
+	var dt := now - _track_t
+	_track_sign.text = "50 M IN %.2f S  =  %.1f M/S" % [dt, 50.0 / dt]
+	_track_t = -1.0
+
+
 # ------------------------------------------------------------------ zoo
 
-func _build_zoo() -> void:
-	# characters + zombie variants, idling on turntables
-	var people := [["adventurer", "res://assets/characters/adventurer.glb", "CharacterArmature|", 1.0]]
+## Every exhibit as [group, label, kind, arg]; _make(kind, arg) builds one. The
+## zoo lays them out in rows, the stage (P) shows one at a time. Asset folders
+## are listed, so a dropped-in .glb shows up in both.
+func _catalogue() -> Array:
+	var out := [["CHARACTERS", "adventurer", "person", ["res://assets/characters/adventurer.glb", "CharacterArmature|", 1.0]]]
 	for m in Npc.MODELS:
-		people.append([m[0].get_file().get_basename(), m[0], m[1], m[2]])
-	var row := []
-	for p in people:
-		var model: Node3D = load(p[1]).instantiate()
-		model.scale = Vector3.ONE * p[3]
-		for ap: AnimationPlayer in model.find_children("*", "AnimationPlayer", true, false):
-			if ap.has_animation(p[2] + "Idle"):
-				ap.play(p[2] + "Idle")
-		row.append([_spinner(model), 2.0, p[0]])
-	for v in ["standard", "fast", "fat", "master"]:
-		var zb = ZombieBody.new()
-		var holder := _spinner(zb)
-		row.append([holder, 2.0, "zombie, " + v])
-		zb.set_meta("variant", ["standard", "fast", "fat", "master"].find(v))
-	_row("CHARACTERS", -10.0, row)
-	for item in row:  # zombie bodies need to be in the tree before setup()
-		for zb in item[0].get_children():
-			if zb.has_meta("variant"):
-				zb.setup(zb, zb.get_meta("variant"))
-				zb.set_hittable(false)
-
-	# weapons on pedestals
-	row = []
+		out.append(["CHARACTERS", m[0].get_file().get_basename(), "person", m])
+	for v in ZOMBIES.size():
+		out.append(["CHARACTERS", "zombie, " + ZOMBIES[v], "zombie", v])
 	for f: String in _glbs("res://assets/weapons"):
-		var base := f.get_file().get_basename()
-		var holder := Node3D.new()
-		_pedestal(holder)
-		var model: Node3D = load(f).instantiate()
-		holder.add_child(model)
-		row.append([holder, 1.6, base, model, WEAPON_LEN.get(base, 0.8)])
-	_row("WEAPONS", -16.0, row)
-	for item in row:
-		_fit(item[3], item[4], Vector3(0, 1.0, 0))
-
-	# street lights, one per state, arm pointing along the row
-	row = []
+		out.append(["WEAPONS", f.get_file().get_basename(), "weapon", f])
 	for s in StreetLight.State.size():
-		if s == StreetLight.State.AUTO:
-			continue
-		var lamp = StreetLight.new()
-		lamp.state = s
-		lamp.rotation.y = PI / 2
-		row.append([lamp, 6.0, StreetLight.State.keys()[s].to_lower()])
-	_row("STREET LIGHTS", -30.0, row)
-
+		if s != StreetLight.State.AUTO:
+			out.append(["STREET LIGHTS", StreetLight.State.keys()[s].to_lower(), "light", s])
 	# props: every model under assets/props/<category>, then the burnables again
-	var z := -40.0
 	for cat in ["street", "vehicles", "nature"]:
-		row = []
 		for f: String in _glbs("res://assets/props/" + cat):
-			row.append(_prop(f, Prop3D.State.INTACT))
-		z = _row(cat.to_upper(), z, row) - 10.0
+			out.append([cat.to_upper(), f.get_file().get_basename(), "prop", [f, Prop3D.State.INTACT]])
 	for st in [Prop3D.State.BURNT, Prop3D.State.BURNING]:
-		row = []
 		for cat in ["vehicles", "street"]:
 			for f: String in _glbs("res://assets/props/" + cat):
 				if BURNS.any(func(b): return f.contains("/props/" + b)):
-					row.append(_prop(f, st))
-		z = _row(("BURNT" if st == Prop3D.State.BURNT else "BURNING"), z, row) - 10.0
+					out.append(["BURNT" if st == Prop3D.State.BURNT else "BURNING", f.get_file().get_basename(), "prop", [f, st]])
+	out.append(["LOOT", "crate", "crate", null])  # the zoo's loot row is _reset_loot's
+	for k in Pickup3D.Kind.size():
+		out.append(["LOOT", Pickup3D.Kind.keys()[k].to_lower(), "pickup", k])
+	return out
 
 
-## [node, width, label] for one assets/props model in the given state.
-func _prop(path: String, st: int) -> Array:
+## One exhibit: [node, zoo row width (-1 = measure)]. Set-up that needs the
+## tree (zombie skin, fitting a weapon to its pedestal) runs on ready.
+func _make(kind: String, arg) -> Array:
+	match kind:
+		"person":  # idling on a turntable
+			var model: Node3D = load(arg[0]).instantiate()
+			model.scale = Vector3.ONE * arg[2]
+			for ap: AnimationPlayer in model.find_children("*", "AnimationPlayer", true, false):
+				if ap.has_animation(arg[1] + "Idle"):
+					ap.play(arg[1] + "Idle")
+			return [_spinner(model), 2.0]
+		"zombie":
+			var zb = ZombieBody.new()
+			zb.ready.connect(_skin_zombie.bind(zb, arg))
+			return [_spinner(zb), 2.0]
+		"weapon":  # on a pedestal
+			var holder := Node3D.new()
+			_pedestal(holder)
+			var model: Node3D = load(arg).instantiate()
+			holder.add_child(model)
+			model.ready.connect(_fit.bind(model, WEAPON_LEN.get(arg.get_file().get_basename(), 0.8), Vector3(0, 1.0, 0)))
+			return [holder, 1.6]
+		"light":  # arm pointing along the row
+			var lamp = StreetLight.new()
+			lamp.state = arg
+			lamp.rotation.y = PI / 2
+			return [lamp, 6.0]
+		"prop":
+			return [_prop(arg[0], arg[1]), -1.0]
+		"crate":
+			return [Crate.new(), 2.0]
+		"pickup":
+			var p = Pickup3D.new()
+			p.kind = arg
+			p.position.y = 0.05
+			return [p, 2.0]
+	return []
+
+
+func _skin_zombie(zb: Node3D, variant: int) -> void:
+	zb.setup(zb, variant)
+	zb.set_hittable(false)
+
+
+func _build_zoo() -> void:
+	var groups := {}  # group -> [node, width, label], in catalogue order
+	for e in _cat:
+		if e[0] != "LOOT":
+			groups.get_or_add(e[0], []).append(_make(e[2], e[3]) + [e[1]])
+	var z := -40.0
+	for g: String in groups:
+		if ZOO_Z.has(g):
+			_row(g, ZOO_Z[g], groups[g])
+		else:
+			z = _row(g, z, groups[g]) - 10.0
+
+
+## One assets/props model in the given state.
+func _prop(path: String, st: int) -> Node3D:
 	var p = Prop3D.new()
 	var base := path.get_file().get_basename()
 	var vehicle := path.contains("/vehicles/")
@@ -334,7 +613,7 @@ func _prop(path: String, st: int) -> Array:
 	p.model = load(path)
 	if vehicle:
 		p.rotation.y = PI / 2  # side on
-	return [p, -1.0, base]
+	return p
 
 
 ## Lays out [node, width (-1 = measure), label] in lines of at most ROW_W
@@ -436,7 +715,7 @@ func _glbs(dir: String) -> Array:
 	return out
 
 
-func _sign(t: String, at: Vector3, size := 0.6, align := HORIZONTAL_ALIGNMENT_CENTER, parent: Node = null) -> void:
+func _sign(t: String, at: Vector3, size := 0.6, align := HORIZONTAL_ALIGNMENT_CENTER, parent: Node = null) -> Label3D:
 	var l := Label3D.new()
 	l.text = t.to_upper()
 	l.font = UIStyle.font(UIStyle.FONT_MONO)
@@ -447,6 +726,143 @@ func _sign(t: String, at: Vector3, size := 0.6, align := HORIZONTAL_ALIGNMENT_CE
 	l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y  # readable from any side
 	l.position = at + Vector3(0, 0.3 if size < 1.0 else 0.8, 0)
 	(parent if parent else _city).add_child(l)
+	return l
+
+
+# ---------------------------------------------------------------- stage
+
+## A bare turntable south-east of the hall; P opens the picker (the same
+## catalogue the zoo is built from).
+func _build_stage() -> void:
+	var disc := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 3.0
+	cm.bottom_radius = 3.0
+	cm.height = 0.02
+	disc.mesh = cm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.18, 0.18, 0.2)
+	m.roughness = 0.8
+	disc.material_override = m
+	disc.position = STAGE + Vector3(0, 0.01, 0)
+	_city.add_child(disc)
+	_turntable = Node3D.new()
+	_turntable.name = "Turntable"
+	_turntable.position = STAGE
+	add_child(_turntable)
+	_stage_sign = _sign("press P to pick an asset", STAGE + Vector3(0, 0, 3.6))
+	var lamp := StandardMaterial3D.new()
+	lamp.emission_enabled = true
+	lamp.emission = Color(1, 0.95, 0.85)
+	lamp.emission_energy_multiplier = 3.0
+	for s in SPOTS:
+		var l := SpotLight3D.new()
+		l.visible = false
+		l.shadow_enabled = true
+		l.spot_angle = 22.0
+		var head := MeshInstance3D.new()  # the lamp, so you see where it is
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.18, 0.18, 0.3)
+		head.mesh = bm
+		head.material_override = lamp
+		head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		l.add_child(head)
+		add_child(l)
+		_spots.append(l)
+	_spots[ORBIT].light_color = Color(1, 0.8, 0.55)
+	_spots[SWEEP].light_color = Color(0.8, 0.88, 1)
+	_spots[SWEEP].spot_angle = 10.0
+	_place_spots()
+
+	var v := VBoxContainer.new()
+	_picker = _modal(v, 460.0)
+	_head(v, "STAGE   [P] CLOSE")
+	var spin := Button.new()
+	spin.text = "SPIN: ON"
+	spin.pressed.connect(func() -> void:
+		_stage_spin = not _stage_spin
+		spin.text = "SPIN: " + ("ON" if _stage_spin else "OFF"))
+	v.add_child(spin)
+	_head(v, "SPOTLIGHTS")
+	var grid := _grid(v)
+	var toggles := []
+	for i in SPOTS.size():
+		if i == ORBIT:
+			_head(v, "MOVING LIGHTS")
+			grid = _grid(v)
+		var b := Button.new()
+		b.text = SPOTS[i][0]
+		b.toggle_mode = true
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.toggled.connect(_spots[i].set_visible)
+		grid.add_child(b)
+		toggles.append(b)
+	var off := Button.new()
+	off.text = "ALL LIGHTS OFF"
+	off.pressed.connect(func() -> void:
+		for t: Button in toggles:
+			t.button_pressed = false)
+	v.add_child(off)
+	_slider(v, "spot", "Spot strength", 0.0, 40.0, 8.0, func(x: float) -> void:
+		for s: SpotLight3D in _spots:
+			s.light_energy = x)
+	var picked := ButtonGroup.new()  # the shown exhibit stays highlighted
+	for i in _cat.size():
+		var e: Array = _cat[i]
+		if i == 0 or e[0] != _cat[i - 1][0]:
+			_head(v, e[0])
+			grid = _grid(v)
+		var b := Button.new()
+		b.text = e[1]
+		b.tooltip_text = e[1]
+		b.clip_text = true
+		b.toggle_mode = true
+		b.button_group = picked
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_show.bind(i))
+		grid.add_child(b)
+
+
+## Catalogue entry i alone on the turntable, centred; walks you over if you're
+## elsewhere in the hall.
+func _show(i: int) -> void:
+	for c in _turntable.get_children():
+		c.queue_free()
+	var node: Node3D = _make(_cat[i][2], _cat[i][3])[0]
+	_spin.erase(node)  # the turntable does the spinning (SPIN toggle)
+	_turntable.add_child(node)
+	var box := _bounds(node)
+	node.position -= Vector3(box.get_center().x, 0, box.get_center().z)
+	_stage_sign.text = _cat[i][1].to_upper()
+	# the ring clears the exhibit as it spins (a bus would swallow a 5 m ring)
+	var r := Vector2(box.size.x, box.size.z).length() / 2.0
+	_spot_k = maxf(1.0, (r + 1.5) / 5.0)
+	_spot_mid = node.position.y + box.get_center().y
+	_place_spots()
+	var d := _player.global_position.distance_to(STAGE)
+	if d > 15.0 * _spot_k or d < r + 3.0:  # elsewhere in the hall, or too close to see it whole
+		go("STAGE")
+		_player.global_position = STAGE + Vector3(0, 0, 8.0 * _spot_k)
+
+
+## Spots at their SPOTS offsets scaled by _spot_k, aimed at the exhibit.
+func _place_spots() -> void:
+	for i in _spots.size():
+		var s: SpotLight3D = _spots[i]
+		s.spot_range = 15.0 * _spot_k
+		s.global_position = STAGE + SPOTS[i][1] * _spot_k
+		_aim(s, Vector3.ZERO)
+
+
+func _aim(s: SpotLight3D, offset: Vector3) -> void:
+	s.look_at(STAGE + Vector3(0, _spot_mid, 0) + offset)
+
+
+func _grid(v: Control) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 2
+	v.add_child(g)
+	return g
 
 
 # -------------------------------------------------------- lighting lab
@@ -583,6 +999,15 @@ func _grab() -> void:
 func _process(delta: float) -> void:
 	for s in _spin:
 		s.rotation.y += 0.35 * delta
+	if _stage_spin:
+		_turntable.rotation.y += 0.35 * delta
+	var t := Time.get_ticks_msec() / 1000.0
+	if _spots[ORBIT].visible:  # once round every 8 s
+		var a := t * TAU / 8.0
+		_spots[ORBIT].global_position = STAGE + Vector3(sin(a) * 5.0, 3.0, cos(a) * 5.0) * _spot_k
+		_aim(_spots[ORBIT], Vector3.ZERO)
+	if _spots[SWEEP].visible:  # beam wanders across the floor and over the exhibit
+		_aim(_spots[SWEEP], Vector3(sin(t * 0.9) * 4.0 * _spot_k, -_spot_mid, cos(t * 0.37) * 2.0 * _spot_k))
 	if is_instance_valid(_carry):
 		_carry.global_position = _ahead(2.5)
 
@@ -596,8 +1021,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_G:
 			_grab()
 		KEY_L:
-			_panel.visible = not _panel.visible
-			_free_mouse(_panel.visible)
+			_toggle(_panel, _picker)
+		KEY_P:
+			_toggle(_picker, _panel)
+
+
+## Opens one panel (closing the other) or closes it.
+func _toggle(open: CanvasLayer, other: CanvasLayer) -> void:
+	open.visible = not open.visible
+	other.visible = false
+	_free_mouse(open.visible)
 
 
 ## Sliders need the cursor: free it like the old ESC did; clicking the world
@@ -608,24 +1041,30 @@ func _free_mouse(on: bool) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-func _build_panel() -> void:
-	_panel = CanvasLayer.new()
-	_panel.layer = 8
-	_panel.visible = false
-	add_child(_panel)
+## A hidden, scrolling side panel holding `v` (the L and P panels).
+func _modal(v: VBoxContainer, width: float) -> CanvasLayer:
+	var layer := CanvasLayer.new()
+	layer.layer = 8
+	layer.visible = false
+	add_child(layer)
 	var box := PanelContainer.new()
 	box.theme = get_window().theme
 	box.theme_type_variation = "ModalPanel"
 	box.position = Vector2(14, 14)
-	box.custom_minimum_size = Vector2(300, 0)
-	_panel.add_child(box)
+	box.custom_minimum_size = Vector2(width, 0)
+	layer.add_child(box)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(300, 640)
+	scroll.custom_minimum_size = Vector2(width, 640)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
-	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(v)
+	return layer
+
+
+func _build_panel() -> void:
+	var v := VBoxContainer.new()
+	_panel = _modal(v, 300.0)
 
 	_head(v, "LIGHT   [L] CLOSE")
 	var presets := HBoxContainer.new()

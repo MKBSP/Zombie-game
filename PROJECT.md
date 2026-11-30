@@ -127,10 +127,32 @@ of war: you see what your zombies see (20 m, blocked by buildings); never-seen a
 are black, explored ones dim, and the shooter only shows while a zombie has eyes on
 them. Zombies react with a delay and momentum, and search the last-seen spot. LMB select or drag a box (SHIFT adds), CTRL+A all, RMB move or
 attack, CTRL+1-9 / 1-9 groups, Z aggressive, X hold, C free, V patrol (2 clicks),
-B flee (1 click), F merge 2 -> fast, T merge 3 -> fat, G + RMB rally, ESC clear; the
-same orders are on the buttons bottom-right. Zombies are capsules until the models
-land; there's no minimap or NPCs yet. Speed / sight / hearing: `Balance.ZOMBIE_3D`. Code: `scripts/3d/commander.gd`,
+B flee (1 click), F merge 2 -> fast, T merge 3 -> fat, G + RMB rally, ESC clear, F1
+controls. Speed / sight / hearing: `Balance.ZOMBIE_3D`. Code: `scripts/3d/commander.gd`,
 `scripts/3d/zombie_3d.gd`.
+
+**HUD (from the HUD kit mockup v4):**
+- **Shooter** (`scripts/ui/hud_shooter.gd`, built by the viewmodel; quiet, no boxes):
+  - A crosshair, with the E prompt under it.
+  - Bottom left: followers (and how many are armed), and health as a big number
+    plus a segmented bar. It turns red under 30%, and the screen edges go red.
+  - Bottom right: your left and right hand (or BOTH HANDS for a two-hander),
+    each with its ammo as a number and blocks, a reload bar, and a row of
+    everything you carry by its key (green = in hand). The row grows with ammo
+    for a moment after a switch.
+  - The map is top right. It shows streets, you and your followers, never
+    zombies, which have their own render layer (`zombie_body.RENDER_LAYER`).
+- **Commander** (`scripts/ui/hud_commander.gd`; boxed, laid out like Age of
+  Empires II):
+  - One panel along the bottom with three fixed slots:
+    - Commands: stance and order buttons, lit for the selection.
+    - Selection: up to 16 cards, each with a body diagram (lost parts in red),
+      HP, what it's doing and its map square. One selected zombie shows its
+      details instead.
+    - The whole-city map, with an A-F / 1-4 grid and the share explored.
+  - Above the panel: control groups 1-9, and F1 for the controls.
+  - Top left: horde size, survivors seen, and an event feed that names map
+    squares.
 
 **Survivors (3D):** 10 NPCs hide around the v6 map and wander between hiding spots.
 They pick the deepest cover they can reach (alleys and corners first, then a plain wall),
@@ -162,6 +184,29 @@ It's an open-air hall with a metre grid on the floor, built in code by
   and 19 m, on the real `city_building` shader, plus a roof sample.
 - **Survivors + crates** (east): three survivors and three crates by a cover
   wall.
+- **Stations** (west):
+  - Three training dummies (`zombie_3d.dummy`: no AI, but they lose limbs and
+    crawl).
+  - A surface wall: ground, wall, metal, glass, wood and flesh hit effects.
+  - A zombie pen with three live zombies. Watch from the platform, and hide
+    behind the block to see them search. They are the commander's horde, so
+    switching role gives you eyes there.
+  - Yellow posts reset a station with E. Anything with `use()` / `use_label()`
+    works with E (`viewmodel.gd`).
+- **Gym** (south-west):
+  - A firing range with boards at 5, 10, 20 and 40 m.
+  - Doorways 0.8, 0.9, 1.2 and 2 m wide.
+  - Stairs with 0.15, 0.2, 0.25, 0.3 and 0.4 m steps.
+  - Slopes of 10 to 50 degrees.
+  - A 50 m track that times you between the two yellow lines.
+- **Stage** (south-east, also in **Go to**): **P** opens a picker with every zoo
+  exhibit plus the crate and pickups. Click one and it stands alone on a
+  turntable (SPIN on/off), and you're walked over if you're elsewhere or too
+  close. The same panel switches 10 spotlights (front, sides, back, top, floor
+  up-light) and 2 moving ones (orbit, searchlight sweep), with one strength
+  slider; the ring grows with the exhibit so a bus fits inside it. Zoo and
+  stage come from one list (`_catalogue()` / `_make()`), so a new .glb shows up
+  in both.
 
 Props are `Prop3D` (`scripts/3d/prop_3d.gd`): pick `model`, `state`
 (intact/burnt/burning) and `surface`. Fire is `Fire3D`. The stand-in models

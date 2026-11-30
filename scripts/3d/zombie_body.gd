@@ -11,6 +11,7 @@ const B := preload("res://scripts/balance.gd")
 const ImpactFx := preload("res://scripts/3d/impact_fx.gd")
 const HEIGHT := 1.8
 const HITBOX_LAYER := 32       # physics layer 6: weapon rays hit it, bodies never do
+const RENDER_LAYER := 8        # render layer 4: everyone sees zombies except the shooter's map (test_hud.gd)
 const P := "Armature|"
 const LOOPS := ["Idle", "Walk", "Walk2", "Running_Crawl", "Crawl", "Bite_ground"]
 ## part -> [[bone, child bone, radius at standard size (m)], ...]
@@ -85,6 +86,7 @@ func setup(unit: Node3D, variant: int) -> void:
 	_sk = _model.find_children("*", "Skeleton3D", true, false)[0]
 	_ap = _model.find_children("*", "AnimationPlayer", true, false)[0]
 	_mesh = _model.find_children("*", "MeshInstance3D", true, false)[0]
+	_mesh.layers = RENDER_LAYER
 	if _height == 0.0:
 		_prepare_clips()
 	_scale = HEIGHT * LOOK[variant][3] / _height

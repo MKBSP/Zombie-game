@@ -8,12 +8,13 @@ extends CanvasLayer
 ## docs/superpowers/specs/2026-09-16-visibility-and-eye-adaptation.md.
 
 const Z := preload("res://scripts/3d/zombie_3d.gd")
+const ZombieBody := preload("res://scripts/3d/zombie_body.gd")
 
 @export var player_path: NodePath = ^"../TestPlayer"
 @export var environment_path: NodePath = ^"../WorldEnvironment"
 ## Metres from the player to the minimap edge.
 @export_range(10.0, 120.0, 1.0) var minimap_radius: float = 30.0
-@export var minimap_px: int = 220
+@export var minimap_px: int = 150
 ## Eye adaptation, see the visibility doc: exposure climbs from 1x to this
 ## while the flashlight is off, over adapt_time seconds. Flashlight back on
 ## snaps it down over dazzle_time.
@@ -67,17 +68,14 @@ func _build_moon() -> void:
 
 
 func _build_minimap() -> void:
+	# Top right, framed as in the HUD kit mockup. Streets, you and your
+	# followers only: zombies render on their own layer, culled below.
 	var frame := Panel.new()
 	frame.name = "Minimap"
 	frame.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.06, 0.08, 0.9)
-	style.set_corner_radius_all(14)
-	style.set_border_width_all(2)
-	style.border_color = Color(0.85, 0.85, 0.85, 0.7)
-	frame.add_theme_stylebox_override("panel", style)
-	frame.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	frame.position = Vector2(20, -20 - minimap_px)
+	frame.add_theme_stylebox_override("panel", UIStyle.cut_box(Color(0.024, 0.016, 0.008, 0.86), UIStyle.BORDER, Color.TRANSPARENT, 0, 5.0))
+	frame.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	frame.position = Vector2(-22 - minimap_px, 22)
 	frame.size = Vector2(minimap_px, minimap_px)
 	add_child(frame)
 
@@ -93,7 +91,7 @@ func _build_minimap() -> void:
 	_map_cam.size = minimap_radius * 2.0
 	_map_cam.near = 1.0
 	_map_cam.far = 400.0
-	_map_cam.cull_mask &= ~Z.COMMANDER_LAYER  # the zombie player's fog of war and markers
+	_map_cam.cull_mask &= ~(Z.COMMANDER_LAYER | ZombieBody.RENDER_LAYER)  # fog, markers, zombies
 	# Flat, bright, fog-free: the map must not inherit the night look.
 	var map_env := Environment.new()
 	map_env.background_mode = Environment.BG_COLOR
@@ -107,6 +105,7 @@ func _build_minimap() -> void:
 
 	var tex := TextureRect.new()
 	tex.texture = sub.get_texture()
+	tex.modulate = Color(0.62, 0.53, 0.4)  # into the HUD's warm, dim palette
 	tex.set_anchors_preset(Control.PRESET_FULL_RECT)
 	frame.add_child(tex)
 
@@ -119,7 +118,7 @@ func _build_minimap() -> void:
 	_north = Label.new()
 	_north.text = "N"
 	_north.add_theme_font_size_override("font_size", 13)
-	_north.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+	_north.add_theme_color_override("font_color", UIStyle.LURE_YELLOW)
 	frame.add_child(_north)
 
 
@@ -127,7 +126,7 @@ func _build_sliders() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "Tuning"
 	_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_panel.position = Vector2(-330, 10)
+	_panel.position = Vector2(-330, 32 + minimap_px)  # under the map
 	_panel.size = Vector2(320, 0)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0, 0, 0, 0.55)

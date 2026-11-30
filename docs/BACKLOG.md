@@ -18,17 +18,15 @@ All phases are in `docs/superpowers/plans/2026-11-25-3d-game.md` (approved 2026-
     - [ ] Owner playtest from the menu, both roles, and the Mac build on a
           second laptop. The Windows build has never been run.
     - [ ] Hide the cheats menu item before any public release.
-1. **Test museum.** Phase 2 (zoo, lighting lab, facade wall, stand-in props,
-   menu button) is done (2026-11-25). Phase 3 (stations + gym) is next. See
-   section D3.
-    - [ ] The commander view in the museum is black (fog of war, no zombies yet).
-          Phase 3's commander station adds a few.
-2. **3D HUD** (phase 4). The mockup (v4) is at https://claude.ai/artifact/5hAuRpAShsPkGvKjN127Mc.
+1. **Test museum**, done 2026-11-25 (plan phases 2 + 3): zoo, lighting lab,
+   facade wall, stand-in props, stations, gym. See section D3.
+    - [ ] Owner playtest: the museum from the menu, both roles.
+2. **3D HUD** (phase 4), done 2026-11-25; owner playtest pending. The mockup (v4) is at https://claude.ai/artifact/5hAuRpAShsPkGvKjN127Mc.
    The commander panel is laid out like Age of Empires II: three fixed slots, with
    commands, selection and the whole-city map.
-    - [ ] Build it as the plan says. It shows the loadouts the game has now;
+    - [x] Built (2026-11-25, plan phase 4). It shows the loadouts the game has now;
           dual-wielding and the one-/two-hand bat grip are separate features (below).
-    - [ ] Fix the shooter minimap showing zombies it shouldn't.
+    - [x] The shooter's map no longer shows zombies (2026-11-25).
     - [x] The H tuning panel is hidden by default (2026-11-25).
     - [x] `docs/design_system.md` matches the v2 palette (2026-11-25).
     - [ ] Later features the mockup shows: a gun in each hand (LMB right, RMB
@@ -205,18 +203,18 @@ A design doc comes before building.
       residential street, alley, back, blank party wall with ghost sign), brick
       and stucco, a few heights and random seeds, and roofs.
 
-**Step 2: museum.** Stations that each show one game system working, with a
+**Step 2: museum** (done 2026-11-25). Stations that each show one game system working, with a
 sign that says what to try:
-- [ ] Shoot off each body part (zombie crawls without legs, and so on).
-- [ ] A pen where zombies chase you, search, and lose sight of you.
-- [ ] A wall of every surface to shoot, for bullet holes, dust and sparks.
-- [ ] Survivors: recruit, give a gun, watch them shoot.
-- [ ] Commander fog of war.
+- [x] Shoot off each body part (zombie crawls without legs, and so on).
+- [x] A pen where zombies chase you, search, and lose sight of you.
+- [x] A wall of every surface to shoot, for bullet holes, dust and sparks.
+- [x] Survivors: recruit, give a gun, watch them shoot.
+- [x] Commander fog of war.
 
-**Step 3: gym.** The player's measurements:
-- [ ] Firing range with markers at 5, 10, 20 and 40 m (spread and damage).
-- [ ] Doors, stairs and slopes, with their sizes marked.
-- [ ] A walk and sprint track.
+**Step 3: gym** (done 2026-11-25). The player's measurements:
+- [x] Firing range with markers at 5, 10, 20 and 40 m (spread and damage).
+- [x] Doors, stairs and slopes, with their sizes marked.
+- [x] A walk and sprint track.
 
 ## E. Meta / systems
 

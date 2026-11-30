@@ -120,13 +120,19 @@ scenes/            # Game scenes, each .tscn paired with its .gd
   ui/              # loading_screen, main_menu, pause_menu, settings_menu
                    #   (code-built, no .tscn), game_over, hud, aim_cursor;
                    #   ZOMBIE COMMAND widgets: game_bg, logo_lockup, menu_widgets
+scripts/ui/        # 3D HUDs (HUD kit mockup v4): hud_shooter.gd (built by viewmodel.gd; polls the
+                   #   viewmodel + player) and hud_commander.gd (built by commander.gd; bottom panel,
+                   #   feed, groups; the commander's map sits in its right slot). Zombie bodies render
+                   #   on layer 4 (zombie_body.RENDER_LAYER) so the shooter's map can leave them out
 scripts/           # Shared logic, autoloads, RefCounted helpers (see below)
   loot_table.gd    # LootTable — pure roll helpers (roll_item_count, roll_kind); headless-safe
   interact_pick.gd # Interact — choose_nearest() contextual interact resolver
 scenes/game/       # the 3D game: city.tscn (map + environment + Rig), rig.tscn (player,
                    #   camera, viewmodel, HUDs, commander, ESC menu; shared with the museum)
 scenes/museum/     # museum.tscn: test museum = City (built by scripts/museum/museum.gd)
-                   #   + WorldEnvironment + Rig. Zoo / lighting lab / facade wall / survivors;
+                   #   + WorldEnvironment + Rig. Zoo / lighting lab / facade wall / survivors /
+                   #   stations (dummies, surfaces, pen) / gym / stage (P picker, one exhibit
+                   #   on a turntable; zoo + stage share _catalogue/_make); reset posts = Post.use() on E;
                    #   areas() + go() feed the ESC menu's "Go to" list
 scenes/test/       # 3D camera/aim test scenes (Brief 11) - 4 daylight + 4 night
                    #   + test_structures.tscn (overhang + room). Standalone, F6.

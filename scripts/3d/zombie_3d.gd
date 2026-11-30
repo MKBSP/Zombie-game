@@ -46,6 +46,9 @@ var damage_per_hit := 15
 var attack_interval := 1.0
 var is_dead := false
 var is_selected := false
+## A training dummy (test museum): no AI, never moves or bites, out of the horde
+## and of everyone's zombie lists, but takes part hits, loses limbs and dies.
+var dummy := false
 var merging := false
 var combat_stance: int = Combat.AGGRESSIVE
 var movement_mode: int = Movement.FREE
@@ -153,10 +156,13 @@ func _ready() -> void:
 	_agent.velocity_computed.connect(_on_velocity_computed)
 	add_child(_agent)
 	_agent.target_position = global_position
+	if dummy:
+		remove_from_group("zombies")
+		remove_from_group("noise_listeners")
 
 
 func _physics_process(delta: float) -> void:
-	if is_dead:
+	if is_dead or dummy:
 		return
 	_dt = delta
 	if not _chased:

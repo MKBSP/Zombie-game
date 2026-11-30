@@ -229,14 +229,12 @@ var _beam: MeshInstance3D
 var _beam_mesh: CylinderMesh
 var _smoke_tex: Texture2D
 var _shells: Array[Node3D] = []
-var _hud_ammo: Label
-var _hud_hp: Label
 var _hurt: ColorRect        # red flash on each bite
 var _dead: Label
 var _last_hp := -1
 var _scope: ColorRect
 var _marker: Control        # hitmarker: four ticks around the crosshair
-var _prompt: Label          # "E  open crate" etc. under the crosshair
+var prompt := ""           # "E  open crate" etc.; drawn under the crosshair by hud_shooter.gd
 var _marker_t := 0.0
 
 
@@ -551,24 +549,6 @@ void fragment() {
 	ls.font_size = 20
 	ls.outline_size = 6
 	ls.outline_color = Color(0, 0, 0, 0.85)
-	_hud_ammo = Label.new()
-	_hud_ammo.label_settings = ls
-	_hud_ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hud_ammo.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_hud_ammo.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_hud_ammo.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_hud_ammo.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_hud_ammo.position = Vector2(-24, -20)
-	layer.add_child(_hud_ammo)
-	_hud_hp = Label.new()
-	_hud_hp.label_settings = ls
-	_hud_hp.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_hud_hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hud_hp.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)  # bottom-left is the minimap
-	_hud_hp.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_hud_hp.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_hud_hp.position.y = -20
-	layer.add_child(_hud_hp)
 	_hurt = ColorRect.new()
 	_hurt.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hurt.color = Color(0.6, 0.0, 0.0, 0.0)
@@ -592,17 +572,9 @@ void fragment() {
 		_marker.add_child(tick)
 	_marker.modulate.a = 0.0
 	layer.add_child(_marker)
-	var ps := LabelSettings.new()
-	ps.font_size = 16
-	ps.outline_size = 5
-	ps.outline_color = Color(0, 0, 0, 0.85)
-	_prompt = Label.new()
-	_prompt.label_settings = ps
-	_prompt.set_anchors_preset(Control.PRESET_CENTER)
-	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.position.y = 40
-	layer.add_child(_prompt)
+	var hud = preload("res://scripts/ui/hud_shooter.gd").new()  # health, hands, ammo, prompt
+	hud.vm = self
+	add_child(hud)
 
 
 ## Colour and size of the hitmarker for a Zombie3D.Hit; empty = no marker.
@@ -731,7 +703,9 @@ func _interact() -> void:
 	var c := _interact_target()
 	if c == null:
 		return
-	if c.has_method("open"):
+	if c.has_method("use"):  # anything usable: the museum's reset posts
+		c.use()
+	elif c.has_method("open"):
 		c.open()
 	elif c.has_method("collect"):
 		c.collect(self)
@@ -742,6 +716,8 @@ func _interact() -> void:
 func _prompt_text(c: Object) -> String:
 	if c == null:
 		return ""
+	if c.has_method("use"):
+		return "E  " + c.use_label()
 	if c.has_method("open"):
 		return "" if c.opened else "E  open crate"
 	if c.has_method("collect"):
@@ -800,8 +776,6 @@ func _update_health(delta: float) -> void:
 		_hurt.color.a = 0.25 + 0.3 * (1.0 - float(hp) / _player.max_hp)
 	_last_hp = hp
 	_hurt.color.a = 0.55 if _player.is_dead else move_toward(_hurt.color.a, 0.0, delta * 0.8)
-	_hud_hp.text = "HP %d" % hp
-	_hud_hp.modulate = Color(1, 0.35, 0.3) if hp < _player.max_hp * Balance.SHOOTER.injured_hp_frac else Color.WHITE
 	_dead.visible = _player.is_dead
 
 
@@ -809,7 +783,7 @@ func _process(delta: float) -> void:
 	_update_health(delta)
 	_marker_t = maxf(_marker_t - delta, 0.0)
 	_marker.modulate.a = _marker_t / Balance.FP.hitmarker.show_s
-	_prompt.text = _prompt_text(_interact_target())
+	prompt = _prompt_text(_interact_target())
 	if _player.get("is_dead"):
 		_geo.visible = false
 		return
@@ -858,7 +832,6 @@ func _process(delta: float) -> void:
 
 	_pose()
 	_update_lights()
-	_update_hud()
 
 
 ## [yaw, pitch] of the view in radians, for sway.
@@ -1354,19 +1327,3 @@ func _shell(at: Transform3D, shotgun: bool) -> void:
 	get_tree().create_timer(4.0).timeout.connect(func() -> void:
 		if is_instance_valid(body):
 			body.queue_free())
-
-
-func _update_hud() -> void:
-	var id: int = L.WEAPON[loadout]
-	var line := String(L.NAMES[loadout]).to_upper()
-	if id >= 0 and not L.data(loadout).is_melee:
-		var a: Dictionary = _ammo[id]
-		line += "   %d / %d" % [a.mag, a.reserve]
-		if _reload_left > 0.0:
-			line += "   RELOADING"
-		elif a.mag == 0 and a.reserve == 0:
-			line += "   EMPTY (T refills)" if cheat else "   EMPTY"
-	elif loadout == L.BAT and _fatigued:
-		line += "   TIRED"
-	var keys := " · ".join(_avail().map(func(n): return "%d %s" % [n + 1, String(L.NAMES[n]).to_lower()]))
-	_hud_ammo.text = ("CHEAT  " if cheat else "") + keys + " · R reload · E use\n" + line

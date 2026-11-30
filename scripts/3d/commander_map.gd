@@ -1,14 +1,18 @@
 extends Control
-## The zombie commander's minimap, top right of its HUD (commander.gd): the whole
+## The zombie commander's map, in the right slot of its HUD's bottom panel
+## (scripts/ui/hud_commander.gd): the whole
 ## city from above under the horde's fog of war (never seen = black, explored =
 ## dim, seen now = clear) with the share explored; our zombies (green, selected
 ## white); enemies only while a zombie sees them (red shooter, yellow survivors);
 ## the camera's view on the ground; and each gunshot as a ring the size of
 ## zombie hearing (Balance.ZOMBIE_3D.hearing_m): an Aggressive zombie inside it
 ## may have heard the shot. LMB (click or drag) moves the camera there, RMB
-## sends the selection there. Checked by test/test_commander_map.gd.
+## sends the selection there. Lettered columns and numbered rows (A-F, 1-4),
+## so the feed and the selection cards can say where things are (square()).
+## Checked by test/test_commander_map.gd.
 
-const WIDTH := 320.0
+const COLS := 6
+const ROWS := 4
 const RING_S := 4.0          # seconds a gunshot ring stays on the map
 const EXPLORED_DIM := 0.45   # brightness of explored ground no zombie sees now
 const FOG_SHADER := """
@@ -34,6 +38,12 @@ static func to_map(p: Vector3, r: Rect2, s: Vector2) -> Vector2:
 	return (Vector2(p.x, p.z) - r.position) / r.size * s
 
 
+## "D2": the map square (columns A-F west to east, rows 1-4 north to south).
+static func square(p: Vector3, r: Rect2) -> String:
+	var m := to_map(p, r, Vector2(COLS, ROWS))
+	return "ABCDEF"[clampi(int(m.x), 0, COLS - 1)] + str(clampi(int(m.y), 0, ROWS - 1) + 1)
+
+
 static func to_world(m: Vector2, r: Rect2, s: Vector2) -> Vector3:
 	var xz := r.position + m / s * r.size
 	return Vector3(xz.x, 0.0, xz.y)
@@ -52,16 +62,12 @@ static func explored_frac(img: Image) -> float:
 	return float(n) / (small.get_width() * small.get_height())
 
 
-func setup(cmd: Node3D, fog: Node) -> void:
+## `width` in canvas px; the height follows the city's shape.
+func setup(cmd: Node3D, fog: Node, width: float) -> void:
 	_cmd = cmd
 	_fog = fog
 	rect = fog.rect
-	anchor_left = 1.0
-	anchor_right = 1.0
-	offset_left = -14.0 - WIDTH
-	offset_right = -14.0
-	offset_top = 14.0
-	offset_bottom = 14.0 + WIDTH * rect.size.y / rect.size.x
+	custom_minimum_size = Vector2(width, width * rect.size.y / rect.size.x)
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_snapshot()
@@ -91,7 +97,7 @@ func ring_px() -> float:
 ## (the night look is for the 3D view, not the map).
 func _snapshot() -> void:
 	var sub := SubViewport.new()
-	sub.size = Vector2i(Vector2(WIDTH, WIDTH * rect.size.y / rect.size.x) * 2.0)
+	sub.size = Vector2i(custom_minimum_size * 2.0)
 	sub.world_3d = _cmd.get_world_3d()
 	sub.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(sub)
@@ -161,9 +167,17 @@ func _draw_marks() -> void:
 			_marks.draw_circle(to_map(e.global_position, rect, s), 3.0, Color(1, 0.2, 0.15) if e.is_in_group("shooter") else Color(1, 0.85, 0.2))
 	for z in _cmd._units():
 		_marks.draw_circle(to_map(z.global_position, rect, s), 2.5, Color.WHITE if z in _cmd.selected else Color(0.35, 1, 0.4))
-	_marks.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, 0.4), false, 1.0)
-	_marks.draw_string(ThemeDB.fallback_font, Vector2(6, 16), "Explored %d%%" % roundi(explored * 100.0),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.85))
+	var grid := Color(0.63, 0.39, 0.12, 0.4)  # UIStyle.BORDER, a touch stronger
+	var font := UIStyle.font(UIStyle.FONT_MONO)
+	for i in range(1, COLS):
+		_marks.draw_line(Vector2(s.x * i / COLS, 0), Vector2(s.x * i / COLS, s.y), grid, 1.0)
+	for i in range(1, ROWS):
+		_marks.draw_line(Vector2(0, s.y * i / ROWS), Vector2(s.x, s.y * i / ROWS), grid, 1.0)
+	for i in COLS:
+		_marks.draw_string(font, Vector2(s.x * (i + 0.5) / COLS - 3, 10), "ABCDEF"[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 9, UIStyle.MOSS)
+	for i in ROWS:
+		_marks.draw_string(font, Vector2(3, s.y * (i + 0.5) / ROWS + 4), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, UIStyle.MOSS)
+	_marks.draw_rect(Rect2(Vector2.ZERO, s), UIStyle.BORDER, false, 1.0)
 
 
 func _gui_input(e: InputEvent) -> void:

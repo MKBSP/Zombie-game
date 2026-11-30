@@ -4,6 +4,42 @@ Phase-organized history (newest first), reconstructed from git. Append a line
 here as part of finishing any meaningful change.
 
 ## Phase 10 — 3D conversion (in progress)
+- **Museum stage (2026-11-30).** P opens a picker; the chosen exhibit stands alone
+  on a turntable south-east of the hall (SPIN toggle, "STAGE" in Go to). The zoo
+  now builds from the same `_catalogue()` / `_make()`. Checked by a harness: zoo
+  layout dump identical before/after, all 93 exhibits spawn centred with no errors.
+  - Stage lights: 10 toggleable spotlights from fixed angles plus an orbiting and a
+    sweeping one (`SPOTS`, `_place_spots`), aimed at the exhibit's middle; ring and
+    viewing spot scale with the exhibit. Checked by night screenshots.
+- **3D HUD from the mockup (2026-11-25).** Plan phase 4.
+  - Shooter (`scripts/ui/hud_shooter.gd`) replaces the viewmodel's debug lines:
+    - The E prompt with a key box, under a new crosshair.
+    - Followers, and health (big number, segmented bar, red edges under 30%).
+    - Left and right hand with ammo blocks, a reload bar, a carried row by key,
+      and CHEATS ON.
+  - The shooter's map moved top right and no longer shows zombies (they render
+    on their own layer).
+  - Commander (`scripts/ui/hud_commander.gd`) replaces the help text, status
+    line and button column:
+    - An AoE2 bottom panel: commands | selection cards or one zombie's details |
+      the map with an A-F/1-4 grid and explored share.
+    - Groups 1-9, an F1 controls overlay, horde / survivors-seen stats, and an
+      event feed with map squares.
+    - The edge pan ignores the panel.
+  - Checked by screenshots in each state; `test_commander_map` passes.
+- **Museum stations + gym (2026-11-25).** Plan phase 3.
+  - Stations:
+    - Training dummies: new `zombie_3d.dummy` flag (no AI, out of the zombie and
+      noise groups, still loses limbs and crawls).
+    - A surface wall (ground / wall / metal / glass / wood / flesh).
+    - A zombie pen whose three zombies are the commander's horde, with a viewing
+      platform and a hide block.
+  - Gym: a firing range (5 / 10 / 20 / 40 m), doorways (0.8 / 0.9 / 1.2 / 2 m),
+    stairs (0.15 to 0.4 m steps), slopes (10 to 50 degrees) and a timed 50 m
+    track.
+  - Yellow reset posts: `viewmodel` E now calls `use()` on anything that has it.
+  - Checked by a harness: legs off makes a dummy crawl in place, the pen holds,
+    posts reset and prompt, and the track times.
 - **Test museum + stand-in props (2026-11-25).** Plan phase 2. Main menu → TEST
   MUSEUM, built in code by `scripts/museum/museum.gd`:
   - A zoo of every asset under any light.

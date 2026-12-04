@@ -169,6 +169,7 @@ scripts/3d/        # city_import.gd — post-import for the OSM city GLB: materi
                    #     generate(seed) -> commander bakes the navmesh (waits for `generated`) -> horde,
                    #     survivors, crates. Passes decide first (own rng each, static-map rays, own
                    #     occupancy grid), then build nodes. ITEMS maps ids to models + body kind.
+                   #     It also gives the drawn strips a trimesh collider (City/StripCollision).
                    #   dressing_spots.gd — pure spot finding from road/footway UVs: parking, centrelines,
                    #     junctions, street-distance grid (no physics/textures: the headless server agrees)
                    #   dressing_scene.gd / dressing_slot.gd — scene templates (scenes/dressing/*.tscn)

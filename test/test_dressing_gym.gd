@@ -27,6 +27,9 @@ func _run() -> void:
 	_check("the sample street is dressed (%d items)" % d.layout.size(), d.layout.size() > 30)
 	_check("sample block has a junction", not Spots.junctions(d._tris, 2.0).is_empty())
 	_check("DRESSING is in Go to", "DRESSING" in m.areas())
+	var boot_seed: int = d._seed
+	m._set_zone(-1.0)  # MIXED, same seed, before any REROLL
+	_check("a change before REROLL keeps the current seed (%d -> %d)" % [boot_seed, d._seed], d._seed == boot_seed and d._seed != 0)
 
 	for i in 5:
 		m._reroll()

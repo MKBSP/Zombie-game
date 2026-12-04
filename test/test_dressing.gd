@@ -66,6 +66,7 @@ func _initialize() -> void:
 	var big := 0
 	var scene_count := {}
 	var weeds := [0, 0]  # calm, wrecked
+	var yard_grass := 0
 	for seed in [11, 1, 2, 3, 4, 5, 6, 7]:
 		dressing.generate(seed)
 		await physics_frame
@@ -75,10 +76,13 @@ func _initialize() -> void:
 		for e in dressing.layout:
 			if e.id == "plant" and not e.has("scene"):
 				weeds[1 if Zones.is_wrecked(e.xform.origin) else 0] += 1
+				if e.path.ends_with("tall_grass.glb") and Spots.dist_to_street(dressing._grid, e.xform.origin) >= dressing.tuning.yard_min_street_m:
+					yard_grass += 1
 		for sc in dressing.scenes:
 			scene_count[sc.path.get_file()] = scene_count.get(sc.path.get_file(), 0) + 1
 	_check("buses / trucks on the main street over 8 seeds (%d)" % big, big > 0)
 	print("  scenes over 8 seeds: ", scene_count)
+	_check("overgrown yards: tall grass away from the streets (%d)" % yard_grass, yard_grass > 40)
 	_check("more weeds where it's calm (%d calm, %d wrecked)" % weeds, weeds[0] / 0.6 > 2.0 * weeds[1] / 0.4)
 	# alleys: dumpsters against the back walls, away from the streets
 	var strips := PackedVector3Array()
@@ -114,6 +118,9 @@ func _check_layout(tag: String) -> void:
 	for b in dressing.find_children("*", "CollisionObject3D", true, false):
 		own.append(b.get_rid())
 	var floating := []
+	var in_poles := _items_in_lamp_poles()
+	var in_walls := _items_in_buildings(space)
+	var trunks: Array = dressing.get_children().filter(func(n): return n.is_in_group("tree"))
 	var near_spawn := []
 	var near_lamp := []
 	var lane := []
@@ -122,11 +129,8 @@ func _check_layout(tag: String) -> void:
 	for e: Dictionary in dressing.layout:
 		var p: Vector3 = e.xform.origin
 		kinds[e.id] = kinds.get(e.id, 0) + 1
-		var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, 0.5, p.z), Vector3(p.x, -3, p.z), 1)
-		q.exclude = own  # the map's ground, not the item's own top
-		var hit := space.intersect_ray(q)
-		if hit.is_empty() or absf(hit.position.y - p.y) > 0.1:
-			floating.append(e.id)
+		if absf(_visible_ground(p) - p.y) > 0.008:  # on the drawn road / pavement, not 2-3 cm under it
+			floating.append([e.id, p.y, _visible_ground(p)])
 		var solid: bool = D.ITEMS[e.id].body == "solid"
 		if solid and dressing.avoid.any(func(v: Vector3) -> bool: return _flat(v, p) < T.spawn_clear_m):
 			near_spawn.append(e.id)
@@ -137,7 +141,10 @@ func _check_layout(tag: String) -> void:
 		if e.has("lane"):
 			lane.append_array(_lane_blocked(e))
 	print("  %skinds: " % tag, kinds)
-	_check(tag + "items sit on the ground %s" % [floating], floating.is_empty())
+	_check(tag + "items sit on the visible ground %s" % [floating.slice(0, 4)], floating.is_empty())
+	_check(tag + "nothing stands in a lamp pole, standing or fallen %s" % [in_poles.slice(0, 3)], in_poles.is_empty())
+	_check(tag + "no footprint reaches into a building %s" % [in_walls.slice(0, 3)], in_walls.is_empty())
+	_check(tag + "dead trees have a trunk you bump into", trunks.all(func(t): return t.find_children("*", "StaticBody3D", true, false).size() == 1))
 	_check(tag + "spawn points stay clear %s" % [near_spawn], near_spawn.is_empty())
 	_check(tag + "no solid item within lamp_clear_m of a lamp %s" % [near_lamp], near_lamp.is_empty())
 	_check(tag + "every vehicle has a free lane beside it %s" % [lane.slice(0, 4)], lane.is_empty())
@@ -159,6 +166,69 @@ func _check_layout(tag: String) -> void:
 	_check(tag + "nodes match the layout", dressing.get_child_count() - 1 == dressing.layout.size() - plant_n \
 			and dressing.get_node("Plants")._where.size() == plant_n)
 	_check(tag + "weeds grow (%d)" % plant_n, plant_n > 200)
+
+
+## Height of the drawn surface at p: the highest road / pavement triangle over
+## it, else the bare ground (0).
+func _visible_ground(p: Vector3) -> float:
+	var best := 0.0
+	for m in ["Roads", "Footways"]:
+		var mi: MeshInstance3D = roads.get_parent().get_node(m)
+		for si in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			for k in range(0, idx.size() - 2, 3):
+				var a: Vector3 = mi.global_transform * v[idx[k]]
+				var b: Vector3 = mi.global_transform * v[idx[k + 1]]
+				var c: Vector3 = mi.global_transform * v[idx[k + 2]]
+				if Geometry2D.point_is_inside_triangle(Vector2(p.x, p.z), Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)):
+					best = maxf(best, (a.y + b.y + c.y) / 3.0)
+	return best
+
+
+## Items (solid or shared) whose footprint covers a lamp pole below 4 m: a
+## standing pole's foot or a fallen pole lying on the ground.
+func _items_in_lamp_poles() -> Array:
+	var pole_pts: Array[Vector3] = []
+	for l in lights.get_children():
+		for cs: CollisionShape3D in l.find_children("*", "CollisionShape3D", true, false):
+			if cs.shape is CylinderShape3D:
+				var h: float = cs.shape.height
+				for i in int(h / 0.25) + 1:
+					var p: Vector3 = cs.global_transform * Vector3(0, -h / 2.0 + i * 0.25, 0)
+					if p.y < 4.0:
+						pole_pts.append(p)
+	var out := []
+	for e in dressing.layout:
+		if not D.ITEMS[e.id].body in ["solid", "shared"]:
+			continue
+		var box: AABB = dressing._footprint(e.id, e.path, e.state)
+		var inv: Transform3D = e.xform.affine_inverse()
+		for p in pole_pts:
+			if _flat(p, e.xform.origin) > 7.0:
+				continue
+			var l: Vector3 = inv * p
+			if l.x > box.position.x and l.x < box.end.x and l.z > box.position.z and l.z < box.end.z and p.y < box.end.y + 0.5:
+				out.append([e.id, p.snapped(Vector3.ONE * 0.1)])
+				break
+	return out
+
+
+## Solid / shared items with a footprint corner under a building's roof.
+func _items_in_buildings(space: PhysicsDirectSpaceState3D) -> Array:
+	var out := []
+	for e in dressing.layout:
+		if not D.ITEMS[e.id].body in ["solid", "shared"]:
+			continue
+		var box: AABB = dressing._footprint(e.id, e.path, e.state)
+		for cx in [box.position.x + 0.05, box.end.x - 0.05]:
+			for cz in [box.position.z + 0.05, box.end.z - 0.05]:
+				var c: Vector3 = e.xform * Vector3(cx, 0, cz)
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(c + Vector3.UP * 60.0, c + Vector3.UP, 1))
+				if not hit.is_empty() and String(hit.collider.get_parent().name).begins_with("Building"):
+					out.append([e.id, c.snapped(Vector3.ONE * 0.1)])
+	return out
 
 
 ## Items whose footprint reaches into a barricade's gap (local |x| < 0.8).

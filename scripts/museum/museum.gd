@@ -602,6 +602,8 @@ func _build_dressing_panel() -> void:
 func _reroll(same := false) -> void:
 	if not same:
 		_dress_seed = _dress_rng.randi()
+	elif _dress_seed == 0:
+		_dress_seed = _dress._seed  # no REROLL yet: keep the street's first layout
 	_dress.generate(_dress_seed)
 	_dress_lights.rebuild()  # lamp states follow the new zones on the next physics frame
 	get_node("Rig/Commander").rebake_nav()
@@ -615,7 +617,7 @@ func _set_zone(v: float) -> void:
 
 func _dress_label() -> void:
 	if _dress_info:
-		_dress_info.text = "seed %d · %d items · %d ms" % [_dress_seed if _dress_seed else GameState.world_seed,
+		_dress_info.text = "seed %d · %d items · %d ms" % [_dress._seed,
 				_dress.layout.size(), _dress.last_ms]
 
 

@@ -23,6 +23,11 @@ here as part of finishing any meaningful change.
     bin, alleys, weeds), `test_plants`, `test_dressing_gym`, `test_dressing_lanes` (every
     street stays reachable on 3 fully wrecked seeds; generate ~250 ms, bake ~300 ms);
     screenshots of the city, scenes and the sample street calm / wrecked.
+  - After the final review: nothing is placed under a fallen lamp pole or with a corner
+    inside a building; the drawn roads and pavements got a thin collider (items, trash
+    and people stand on what you see); dead trees got a trunk; calm yards get tall grass;
+    the bat knocks loose trash; the K sliders keep the current seed before a REROLL;
+    shooters are left out of the generator's rays (same layout wherever players stand).
 - **Museum stage (2026-11-30).** P opens a picker; the chosen exhibit stands alone
   on a turntable south-east of the hall (SPIN toggle, "STAGE" in Go to). The zoo
   now builds from the same `_catalogue()` / `_make()`. Checked by a harness: zoo

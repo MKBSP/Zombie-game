@@ -143,6 +143,9 @@ func generate(seed_: int) -> void:
 				lamps.append(l.global_position)
 	for l in lamps:
 		_claim_circle(l, tuning.lamp_clear_m)
+	if ln:
+		for l in ln.get_children():
+			_claim_poles(l)
 	for p in _avoid_points():
 		_claim_circle(p, tuning.spawn_clear_m)
 	# shooters (layer 1) out of every ray while deciding: online, each machine
@@ -428,6 +431,9 @@ func _yard(rng: RandomNumberGenerator) -> void:
 			elif r < 0.7:
 				_try("tyres", _pick("tyres", rng), at, yaw, 0, 0.1)
 		else:
+			for i in rng.randi_range(3, 6):  # overgrown: a clump of tall grass
+				var off := Vector3(rng.randf_range(-2.5, 2.5), 0.0, rng.randf_range(-2.5, 2.5))
+				_weed(ITEMS.plant.paths[2 if rng.randf() < 0.6 else 1], at + off, rng)
 			var r := rng.randf()
 			if r < 0.3:
 				_try("dead_tree", _pick("dead_tree", rng), at, yaw, 0, 0.0)
@@ -502,6 +508,10 @@ func _try(id: String, path: String, pos: Vector3, yaw: float, state: int, pad: f
 		return false
 	var x := Transform3D(Basis(Vector3.UP, yaw), g)
 	var box := _footprint(id, path, state)
+	for cx in [box.position.x, box.end.x]:
+		for cz in [box.position.z, box.end.z]:
+			if not _outdoors(x * Vector3(cx, 0.0, cz)):
+				return false  # a corner would be inside a building
 	var cells := _cells(x, box, pad)
 	if cells.any(func(c: Vector2i) -> bool: return _occ.has(c)):
 		return false
@@ -540,6 +550,17 @@ func make_node(e: Dictionary) -> Node3D:
 		p.surface = it.surface
 		p.kind = it.kind
 		p.solid = it.body == "solid"
+		if e.id == "dead_tree":  # no box (it would be the whole canopy): a trunk to bump into
+			var trunk := StaticBody3D.new()
+			trunk.set_meta("surface", "wood")
+			var cs := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.25
+			cyl.height = 3.0
+			cs.shape = cyl
+			cs.position.y = 1.5
+			trunk.add_child(cs)
+			p.add_child(trunk)
 		n = p
 	else:
 		var q := Pushable.new()
@@ -620,6 +641,18 @@ func _in_junction(x: Transform3D, box: AABB, pad: float) -> bool:
 	return false
 
 
+## The ground under a lamp's pole pieces (a fallen pole lies 5-7 m across the
+## pavement or road): every point of each cylinder lower than 4 m.
+func _claim_poles(lamp: Node) -> void:
+	for cs: CollisionShape3D in lamp.find_children("*", "CollisionShape3D", true, false):
+		if cs.shape is CylinderShape3D:
+			var h: float = cs.shape.height
+			for i in int(h / OCC) + 1:
+				var p := cs.global_transform * Vector3(0, -h / 2.0 + i * OCC, 0)
+				if p.y < 4.0:
+					_claim_circle(p, cs.shape.radius + 0.3)
+
+
 func _claim_circle(p: Vector3, r: float) -> void:
 	for i in range(floori((p.x - r) / OCC), ceili((p.x + r) / OCC)):
 		for j in range(floori((p.z - r) / OCC), ceili((p.z + r) / OCC)):
@@ -650,6 +683,7 @@ func _read_map() -> void:
 				_uvs.append(uv[idx[k + j]])
 	var aabb := mi.global_transform * mi.get_aabb()
 	_rect = Rect2(aabb.position.x, aabb.position.z, aabb.size.x, aabb.size.z)
+	_strip_collision(c)
 	var strips := _tris.duplicate()
 	var fw := c.get_node_or_null("Footways") as MeshInstance3D
 	if fw:
@@ -658,6 +692,34 @@ func _read_map() -> void:
 			for i: int in arr[Mesh.ARRAY_INDEX]:
 				strips.append(fw.global_transform * arr[Mesh.ARRAY_VERTEX][i])
 	_grid = Spots.street_grid(strips, _rect.grow(20.0), 1.0)
+
+
+## The drawn roads and pavements float 2-4 cm over the ground collider; give
+## them a thin trimesh collider (once per map) so items, pushables and people
+## stand on what you see. Layer 1: part of the navmesh too.
+func _strip_collision(c: Node3D) -> void:
+	if c.get_node_or_null("StripCollision"):
+		return
+	var inv := c.global_transform.affine_inverse()
+	var faces := PackedVector3Array()
+	for n in ["Roads", "Footways", "Cycleways", "PedestrianAreas"]:
+		var mi := c.get_node_or_null(n) as MeshInstance3D
+		if mi == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			for i: int in arr[Mesh.ARRAY_INDEX]:
+				faces.append(inv * mi.global_transform * v[i])
+	var body := StaticBody3D.new()
+	body.name = "StripCollision"
+	var cs := CollisionShape3D.new()
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	cs.shape = shape
+	body.add_child(cs)
+	c.add_child(body)
 
 
 ## Spots 0.6 m behind every kerb (the lamps' line), every kerb_spacing_m, not

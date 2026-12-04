@@ -1219,6 +1219,7 @@ func _strike() -> void:
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + fwd * reach, ImpactFx.SHOT_MASK)
 	q.exclude = [_player.get_rid()]
 	var wall := space.intersect_ray(q)
+	ImpactFx.shot_through(space, origin, origin + fwd * reach, fwd)  # loose trash: the bat goes through, it jumps
 	if not wall.is_empty():
 		ImpactFx.spawn(_fx_root(), wall.position, wall.normal, ImpactFx.surface_of(wall.collider, wall.normal), false, fwd)
 		landed = true

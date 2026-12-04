@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/3d/dressing_scene.gd" id="1_scene"]
+[ext_resource type="Script" path="res://scripts/3d/dressing_slot.gd" id="2_slot"]
+
+[node name="Pileup" type="Node3D"]
+script = ExtResource("1_scene")
+where = "junction"
+calm_weight = 0.0
+wrecked_weight = 1.0
+radius = 5.0
+keep_clear = Rect2(-1.5, -1.5, 3, 3)
+
+[node name="Car" type="Marker3D" parent="."]
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, 4.6, 0, 4.6)
+script = ExtResource("2_slot")
+pick = PackedStringArray("car")
+chance = 0.75
+yaw_jitter_deg = 20
+may_burn = true
+
+[node name="Car2" type="Marker3D" parent="."]
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, -4.6, 0, 4.6)
+script = ExtResource("2_slot")
+pick = PackedStringArray("car")
+chance = 0.75
+yaw_jitter_deg = 20
+may_burn = true
+
+[node name="Car3" type="Marker3D" parent="."]
+transform = Transform3D(-0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, -0.707107, 4.6, 0, -4.6)
+script = ExtResource("2_slot")
+pick = PackedStringArray("car", "police")
+chance = 0.75
+yaw_jitter_deg = 20
+may_burn = true
+
+[node name="Car4" type="Marker3D" parent="."]
+transform = Transform3D(-0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, -0.707107, -4.6, 0, -4.6)
+script = ExtResource("2_slot")
+pick = PackedStringArray("car")
+chance = 0.75
+yaw_jitter_deg = 20
+may_burn = true
+
+[node name="Tyres" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 0, 2.4)
+script = ExtResource("2_slot")
+pick = PackedStringArray("tyres")
+chance = 0.4
+
+[node name="Cone" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0, 6.4)
+script = ExtResource("2_slot")
+pick = PackedStringArray("cone")
+chance = 0.4

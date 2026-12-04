@@ -1,0 +1,76 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/3d/dressing_scene.gd" id="1_scene"]
+[ext_resource type="Script" path="res://scripts/3d/dressing_slot.gd" id="2_slot"]
+
+[node name="Barricade" type="Node3D"]
+script = ExtResource("1_scene")
+where = "across_road"
+calm_weight = 0.0
+wrecked_weight = 1.0
+radius = 5.5
+keep_clear = Rect2(-0.8, -2, 1.6, 8)
+
+[node name="Car" type="Marker3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.3, 0, 0)
+script = ExtResource("2_slot")
+pick = PackedStringArray("car")
+chance = 0.6
+may_burn = true
+
+[node name="Barrier" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.85, 0, 0)
+script = ExtResource("2_slot")
+pick = PackedStringArray("barrier")
+
+[node name="Barrier2" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 0, 0)
+script = ExtResource("2_slot")
+pick = PackedStringArray("barrier")
+
+[node name="Barrier3" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.85, 0, 0)
+script = ExtResource("2_slot")
+pick = PackedStringArray("barrier")
+
+[node name="Barrier4" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.6, 0, 0)
+script = ExtResource("2_slot")
+pick = PackedStringArray("barrier")
+
+[node name="Pallet" type="Marker3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4.9, 0, 0.3)
+script = ExtResource("2_slot")
+pick = PackedStringArray("pallet")
+chance = 0.5
+
+[node name="Cone" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0, -1.4)
+script = ExtResource("2_slot")
+pick = PackedStringArray("cone")
+chance = 0.7
+
+[node name="Cone2" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0, -1.4)
+script = ExtResource("2_slot")
+pick = PackedStringArray("cone")
+chance = 0.7
+
+[node name="Cone3" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.3, 0, -1.6)
+script = ExtResource("2_slot")
+pick = PackedStringArray("cone")
+chance = 0.4
+
+[node name="Block" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 0, 0.9)
+script = ExtResource("2_slot")
+pick = PackedStringArray("block")
+chance = 0.5
+yaw_jitter_deg = 30
+
+[node name="Police" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.4, 0, 4)
+script = ExtResource("2_slot")
+pick = PackedStringArray("police")
+chance = 0.5

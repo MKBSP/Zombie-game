@@ -16,6 +16,14 @@ const B := preload("res://scripts/balance.gd")
 @export var roads: NodePath = ^"../City/Roads"
 
 
+## Free the lamps and place them again on the next physics frame (the museum's
+## REROLL: same spots, states re-rolled from the new zone map).
+func rebuild() -> void:
+	for c in get_children():
+		c.queue_free()
+	set_physics_process(true)
+
+
 func _physics_process(_delta: float) -> void:
 	set_physics_process(false)
 	var mi := get_node_or_null(roads) as MeshInstance3D

@@ -8,14 +8,24 @@ extends RefCounted
 
 const B := preload("res://scripts/balance.gd")
 const LOOT_LAYER := 64     # physics layer 7: pickups, seen only by the interact ray
+const SHARED_LAYER := 128  # physics layer 8: bags, bins, carts (pushable_3d.gd): stop bullets
+const DECOR_LAYER := 512   # physics layer 10: loose trash: bullets pass through, shot_through knocks it (9 = the museum's grab areas)
 ## What a shot (gun, survivor, bat) can hit: everything but zombies' movement
-## capsules (their part hitboxes take the hit) and loot on the ground.
-const SHOT_MASK := 0xFFFFFFFF & ~(2 | LOOT_LAYER)
+## capsules (their part hitboxes take the hit), loot on the ground and loose trash.
+const SHOT_MASK := 0xFFFFFFFF & ~(2 | LOOT_LAYER | DECOR_LAYER)
 
 static var _hole_tex: Texture2D
 static var _dot_tex: Texture2D   # soft round sprite, so bits read as dust and sparks, not squares
 static var _blood_tex: Texture2D
 static var _holes: Array = []   # oldest first, capped at IMPACT.decal_cap
+
+
+## A shot's flight from `from` to `to` (where it landed, or its max range)
+## knocks the first piece of loose trash on the way, which it passes through.
+static func shot_through(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, dir: Vector3) -> void:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, DECOR_LAYER))
+	if not hit.is_empty() and hit.collider.has_method("take_hit"):
+		hit.collider.take_hit(0.0, hit.position, dir)
 
 
 static func surface_of(collider: Object, normal: Vector3) -> String:
@@ -32,6 +42,8 @@ static func root_of(n: Node) -> Node:
 ## `decal` false for hits that dent nothing (the bat). `dir` = the shot's travel
 ## direction: blood sprays on along it and splats on what is behind.
 static func spawn(root: Node, pos: Vector3, normal: Vector3, surface: String, decal := true, dir := Vector3.ZERO) -> void:
+	if root.is_inside_tree():
+		root.get_tree().call_group("plants", "pulse", pos, 1.0)  # weeds and bushes flinch (plants.gd)
 	var s: Dictionary = B.IMPACT.get(surface, B.IMPACT.wall)
 	if decal and s.decal:
 		_hole(root, pos, normal)

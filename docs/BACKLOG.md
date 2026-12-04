@@ -170,7 +170,25 @@ model.
       NPC survivors — modelled, rigged and animated. Head bone required if
       headshots become geometric.
 - [ ] **Critters:** rats, bugs, fireflies (3D versions of the 2D ambient life).
-- [ ] Place the props in the city (`Prop3D` can be added by hand). Replace the stand-ins once the style is set.
+- [x] (2026-12-04, `dressing.gd`) Place the props in the city: a generator, new layout every
+      match from the match seed, calm / wrecked areas, small scenes. Tune in the museum (K).
+- [ ] Replace the stand-in props once the style is set.
+- [ ] 3D netcode (S10): send the match seed, then moved shared pushables (bags, bins, carts)
+      from the server; loose trash and plants stay local (see the dressing spec).
+- [ ] **Interactive street items** (design later; the generator places them as their
+      own object types now so this needs no rework):
+    - Cars: shooters and zombies can climb onto them.
+    - Dumpsters: you can climb in.
+    - Trash bags and loose trash: shoot them, push them by walking into them.
+    - Barricades: climb or jump over them. Some can't be passed at all: barbed wire,
+      or a burning bus across the whole road. Until then every barricade leaves a gap.
+    - More item types later.
+- [ ] **Parks:** the small city has none. Either turn a few yards or empty lots into
+      overgrown parks, or re-crop the map onto a real one. Until then plants grow only
+      in yards and cracks.
+- [ ] **Fixed unique items** (statues, fountains, ...): fixed spots, random condition each
+      match (fountain on or dry; statue standing, fallen, or missing its arms or head).
+      Street lamps work the same way already: fixed spots, random damage.
 - [ ] Decide the pipeline (Blender + glTF; hand-modelled vs. kitbash vs. bought
       packs) and a shared material/scale convention before mass-producing.
 

@@ -4,6 +4,25 @@ Phase-organized history (newest first), reconstructed from git. Append a line
 here as part of finishing any meaningful change.
 
 ## Phase 10 — 3D conversion (in progress)
+- **City dressing generator (2026-12-04).** Spec + plan:
+  `docs/superpowers/{specs,plans}/2026-12-04-map-dressing*`.
+  - `dressing.gd` fills the city at match start from the match seed: parked / angled /
+    burnt cars (a free 2 m lane beside each, none poking into junctions), kerb bins with
+    trash, hydrants, carts, bag piles, alley dumpsters, pallets, barrels, yard dead trees,
+    bushes, containers, camps, ~1000 weeds, and scene templates (barricade with a gap,
+    junction pile-up, burnt car, camp, bin / dumpster with trash).
+  - Calm / wrecked zones per match (`zones.gd`, ~40% wrecked); lamp states follow them.
+  - `pushable_3d.gd` (shared: stop bullets, one owner; decorative: bullets pass, local),
+    `plants.gd` + `plant_bend.gdshader`, `ImpactFx.shot_through`, `rebake_nav()`, seed in
+    the H hint, crates seeded by the match seed.
+  - Museum: DRESSING area (sample crop of the city, K panel: REROLL, CALM / MIXED /
+    WRECKED, sliders); zoo + stage show pushables, plant patches, scene templates; hall
+    floor extended to z -160.
+  - Checked: `test_zones`, `test_pushable`, `test_dressing_spots`, `test_dressing` (8 seeds:
+    determinism, ground, spawns, lamps, lanes, gaps, fire only when wrecked, trash by its
+    bin, alleys, weeds), `test_plants`, `test_dressing_gym`, `test_dressing_lanes` (every
+    street stays reachable on 3 fully wrecked seeds; generate ~250 ms, bake ~300 ms);
+    screenshots of the city, scenes and the sample street calm / wrecked.
 - **Museum stage (2026-11-30).** P opens a picker; the chosen exhibit stands alone
   on a turntable south-east of the hall (SPIN toggle, "STAGE" in Go to). The zoo
   now builds from the same `_catalogue()` / `_make()`. Checked by a harness: zoo

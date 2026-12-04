@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/3d/dressing_scene.gd" id="1_scene"]
+[ext_resource type="Script" path="res://scripts/3d/dressing_slot.gd" id="2_slot"]
+
+[node name="BurntCar" type="Node3D"]
+script = ExtResource("1_scene")
+where = "road_side"
+calm_weight = 0.0
+wrecked_weight = 1.0
+radius = 4.0
+keep_clear = Rect2(-3.3, -3.5, 2, 7)
+
+[node name="Car" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+script = ExtResource("2_slot")
+pick = PackedStringArray("car")
+yaw_jitter_deg = 6
+force_state = 1
+anchor = true
+
+[node name="Cone" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 0, -3.3)
+script = ExtResource("2_slot")
+pick = PackedStringArray("cone")
+chance = 0.6
+
+[node name="Cone2" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 0, 3.3)
+script = ExtResource("2_slot")
+pick = PackedStringArray("cone")
+chance = 0.6
+
+[node name="Tyres" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 0, -3.4)
+script = ExtResource("2_slot")
+pick = PackedStringArray("tyres")
+chance = 0.5
+
+[node name="Block" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0, 3.2)
+script = ExtResource("2_slot")
+pick = PackedStringArray("block")
+chance = 0.5
+yaw_jitter_deg = 40
+
+[node name="Block2" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0, 3.7)
+script = ExtResource("2_slot")
+pick = PackedStringArray("block")
+chance = 0.5
+yaw_jitter_deg = 40

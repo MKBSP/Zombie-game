@@ -1,0 +1,64 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/3d/dressing_scene.gd" id="1_scene"]
+[ext_resource type="Script" path="res://scripts/3d/dressing_slot.gd" id="2_slot"]
+
+[node name="Camp" type="Node3D"]
+script = ExtResource("1_scene")
+where = "yard"
+calm_weight = 0.0
+wrecked_weight = 1.0
+radius = 4.5
+
+[node name="Barrel" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+script = ExtResource("2_slot")
+pick = PackedStringArray("barrel")
+chance = 0.8
+force_state = 2
+
+[node name="Couch" type="Marker3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -1.8)
+script = ExtResource("2_slot")
+pick = PackedStringArray("couch")
+chance = 0.9
+yaw_jitter_deg = 10
+
+[node name="Pallet" type="Marker3D" parent="."]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -1.9, 0, 0.3)
+script = ExtResource("2_slot")
+pick = PackedStringArray("pallet")
+chance = 0.7
+
+[node name="Pallet2" type="Marker3D" parent="."]
+transform = Transform3D(0.173648, 0, -0.984808, 0, 1, 0, 0.984808, 0, 0.173648, -1.9, 0, 1.5)
+script = ExtResource("2_slot")
+pick = PackedStringArray("pallet")
+chance = 0.5
+
+[node name="Tyres" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 0, -0.6)
+script = ExtResource("2_slot")
+pick = PackedStringArray("tyres")
+chance = 0.6
+
+[node name="Bag" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 0, 1.4)
+script = ExtResource("2_slot")
+pick = PackedStringArray("bag")
+chance = 0.6
+yaw_jitter_deg = 180
+
+[node name="Bag2" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 0, 2)
+script = ExtResource("2_slot")
+pick = PackedStringArray("bag")
+chance = 0.5
+yaw_jitter_deg = 180
+
+[node name="Block" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 0, 1)
+script = ExtResource("2_slot")
+pick = PackedStringArray("block")
+chance = 0.5
+yaw_jitter_deg = 30

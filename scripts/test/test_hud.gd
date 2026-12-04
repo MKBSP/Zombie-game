@@ -204,8 +204,8 @@ func _adapt_eyes(delta: float) -> void:
 	var target := 1.0 if torch_on else adapt_gain
 	var rate := (adapt_gain - 1.0) / (dazzle_time if torch_on else adapt_time)
 	_attrs.exposure_multiplier = move_toward(_attrs.exposure_multiplier, target, rate * delta)
-	_hint.text = "ESC menu · F flashlight · H hide   eyes: x%.2f  torch %s" % [
-		_attrs.exposure_multiplier, "ON" if torch_on else "OFF"]
+	_hint.text = "ESC menu · F flashlight · H hide   eyes: x%.2f  torch %s  seed %d" % [
+		_attrs.exposure_multiplier, "ON" if torch_on else "OFF", GameState.world_seed]
 
 
 func _unhandled_input(event: InputEvent) -> void:

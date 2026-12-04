@@ -20,12 +20,30 @@ enum State { INTACT, BURNT, BURNING }
 @export var surface := "metal"
 ## Off for grass and plants: walk through them.
 @export var solid := true
+## What it is for gameplay ("car", "dumpster", ...): also a group, so later
+## interactions (climbing onto cars, into dumpsters) find them without
+## touching placement.
+@export var kind := ""
 
 static var _charred: StandardMaterial3D
 
 
 func _ready() -> void:
+	if kind != "":
+		add_to_group(kind)
 	_rebuild()
+
+
+## The merged mesh bounds of `inst` (already in the tree) in `root`'s space.
+static func bounds_of(root: Node3D, inst: Node3D) -> AABB:
+	var box := AABB()
+	var meshes: Array = inst.find_children("*", "MeshInstance3D", true, false)
+	if inst is MeshInstance3D:
+		meshes.push_front(inst)
+	for i in meshes.size():
+		var b: AABB = (root.global_transform.affine_inverse() * meshes[i].global_transform) * meshes[i].get_aabb()
+		box = b if i == 0 else box.merge(b)
+	return box
 
 
 func _rebuild() -> void:
@@ -41,10 +59,7 @@ func _rebuild() -> void:
 	inst.set_meta("prop_part", true)
 	add_child(inst)
 	var meshes: Array = inst.find_children("*", "MeshInstance3D", true, false)
-	var box := AABB()
-	for i in meshes.size():
-		var b: AABB = (global_transform.affine_inverse() * meshes[i].global_transform) * meshes[i].get_aabb()
-		box = b if i == 0 else box.merge(b)
+	var box := bounds_of(self, inst)
 	inst.position.y -= box.position.y  # sit on the ground
 	box.position.y = 0.0
 

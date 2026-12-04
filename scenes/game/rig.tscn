@@ -98,6 +98,7 @@ environment_path = NodePath("../../WorldEnvironment")
 script = ExtResource("7_bedqs")
 city_path = NodePath("../../City")
 lights_path = NodePath("../../StreetLights")
+dressing_path = NodePath("../../Dressing")
 
 [node name="GameMenu" type="CanvasLayer" parent="." unique_id=1530482617 groups=["keep_visible"]]
 script = ExtResource("8_gmenu")

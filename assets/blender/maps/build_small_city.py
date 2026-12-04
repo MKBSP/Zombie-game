@@ -28,9 +28,17 @@ from mathutils.bvhtree import BVHTree
 # so the secondary road (the only shop street nearby) is inside.
 # Godot (x, y, z) = Blender (x, z, -y); spawn Godot (8, 12) -> Blender (8, -12).
 X0, X1, Y0, Y1 = -160.0, 90.0, -97.0, 73.0
+# CITY_CROP="x0,x1,y0,y1" (Blender metres) + CITY_OUT=<glb path> build another
+# crop the same way. The museum's sample street (scripts/museum/museum.gd,
+# DRESSING) is the small city's central crossing with the yards around it:
+# Godot (6, -12) +-35 m x +-30 m ->
+#   CITY_CROP="-29,41,-18,42" CITY_OUT=<repo>/assets/city/sample_block.glb
+# (The main street's only crossing nearby is on the waterfront, with no buildings.)
+if os.environ.get("CITY_CROP"):
+    X0, X1, Y0, Y1 = (float(v) for v in os.environ["CITY_CROP"].split(","))
 GROUND_PAD = 20.0
 BORDER_T, BORDER_H = 2.0, 20.0
-OUT = os.path.join(os.path.dirname(bpy.data.filepath), "..", "..", "city", "westvillage_small.glb")
+OUT = os.environ.get("CITY_OUT") or os.path.join(os.path.dirname(bpy.data.filepath), "..", "..", "city", "westvillage_small.glb")
 MASK_OUT = OUT.replace(".glb", "_mask.png")
 MASK_RES = 1.0      # metres per pixel
 MASK_RANGE = 16.0   # metres of distance-to-street encoded in 0..1

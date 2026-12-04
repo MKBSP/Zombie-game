@@ -16,6 +16,7 @@ extends Node3D
 ## test/test_street_lights.gd.
 
 const B := preload("res://scripts/balance.gd")  # consts only: works in the editor too
+const Zones := preload("res://scripts/3d/zones.gd")
 const ImpactFx := preload("res://scripts/3d/impact_fx.gd")
 
 enum State { AUTO, WORKING, BLINKING, DEAD, SPARKING, LEANING, SNAPPED, TOPPLED, FOLDED }
@@ -56,18 +57,12 @@ var _t := 0.0
 var _st := 0.0
 
 static var _mats := {}
-static var _noise: FastNoiseLite
 
 
-## Map damage 0 (calm) .. 1 (wrecked) at a world position: slow single-octave
-## simplex, stretched so patches read as clearly lit or clearly smashed.
+## Map damage 0 (calm) .. 1 (wrecked) at a world position: the match's zone
+## map (zones.gd), shared with the city dressing.
 static func damage_at(pos: Vector3) -> float:
-	if _noise == null:
-		_noise = FastNoiseLite.new()
-		_noise.seed = B.STREET_LIGHTS.seed
-		_noise.fractal_type = FastNoiseLite.FRACTAL_NONE
-		_noise.frequency = 1.0 / B.STREET_LIGHTS.decay_zone_m
-	return smoothstep(-0.45, 0.45, _noise.get_noise_2d(pos.x, pos.z))
+	return Zones.damage_at(pos)
 
 
 ## Deterministic roll for a lamp at `pos`: the state plus every random number
@@ -75,7 +70,7 @@ static func damage_at(pos: Vector3) -> float:
 static func roll(pos: Vector3, salt_ := 0, damage := -1.0) -> Dictionary:
 	var S: Dictionary = B.STREET_LIGHTS
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([S.seed, salt_, roundi(pos.x * 10.0), roundi(pos.z * 10.0)])
+	rng.seed = hash([Zones.seed, salt_, roundi(pos.x * 10.0), roundi(pos.z * 10.0)])
 	if damage < 0.0:
 		damage = damage_at(pos)
 	var w := {}

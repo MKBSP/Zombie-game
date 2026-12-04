@@ -206,16 +206,38 @@ It's an open-air hall with a metre grid on the floor, built in code by
   up-light) and 2 moving ones (orbit, searchlight sweep), with one strength
   slider; the ring grows with the exhibit so a bus fits inside it. Zoo and
   stage come from one list (`_catalogue()` / `_make()`), so a new .glb shows up
-  in both.
+  in both. It includes the dressing's pushables, plant patches and scene templates.
+- **Dressing** (past the hall's south edge, also in **Go to**): a crop of the city
+  around its central crossing (`assets/city/sample_block.glb`), dressed like the real
+  map. **K** opens REROLL, CALM / MIXED / WRECKED, and "how full" sliders (parked cars,
+  bins, bags, alleys, weeds, scene counts) that redress the same seed as you drag.
 
 Props are `Prop3D` (`scripts/3d/prop_3d.gd`): pick `model`, `state`
 (intact/burnt/burning) and `surface`. Fire is `Fire3D`. The stand-in models
 come from Poly Pizza (see CREDITS.md) and are scaled to real metres in their
 `.glb.import`.
 
+**City dressing** (`scripts/3d/dressing.gd`, the `Dressing` node in `city.tscn`): at
+match start the city fills itself with cars, bins, hydrants, bag piles, dumpsters,
+pallets, barrels, weeds, dead trees and small scenes (barricades, pile-ups, burnt cars,
+survivor camps, a bin or dumpster with trash around it). It's a new layout every match
+from one seed (`GameState.world_seed`, shown at the end of the H hint), the same on
+every machine.
+- The map is split into calm (abandoned, overgrown) and wrecked (burnt, barricaded)
+  areas, about 40% wrecked, re-rolled each match (`scripts/3d/zones.gd`). Lamp damage
+  follows the same areas.
+- Every road keeps a 2 m lane beside each car, every barricade leaves a gap, and the
+  navmesh is baked after the dressing, so zombies walk around cars.
+- Cars, dumpsters, barriers are solid. Bags, bins and carts get shoved when you walk
+  into them and stop bullets; loose trash gets shoved too but bullets pass through it;
+  weeds bend away from bodies and nearby hits and block nothing.
+- Numbers in `Balance.DRESSING`; scene templates are editable in `scenes/dressing/`.
+  Design: `docs/superpowers/specs/2026-12-04-map-dressing-design.md`.
+
 **Street lights:** the v6 scene's `StreetLights` node lines every kerb with lamps
 at runtime (working, blinking, dead, sparking, or fallen in four builds). Each lamp's
-state is rolled from its position, so it's the same on every run and every peer. Odds
+state is rolled from its position and the match's zone map, so it's the same on every
+peer and new every match. Odds
 and light numbers are in `Balance.STREET_LIGHTS`. To place one by hand, add a Node3D
 with `scripts/3d/street_light.gd` (class `StreetLight`), with -Z facing the road; `state`
 forces a state, and `salt` rerolls the variant. Shoot a lamp's head and the glass shatters:

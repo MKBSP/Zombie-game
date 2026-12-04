@@ -26,6 +26,10 @@ const Npc := preload("res://scripts/3d/npc_3d.gd")
 const Crate := preload("res://scripts/3d/loot_crate.gd")
 const Pickup3D := preload("res://scripts/3d/pickup_3d.gd")
 const Z := preload("res://scripts/3d/zombie_3d.gd")
+const Dressing := preload("res://scripts/3d/dressing.gd")
+const Zones := preload("res://scripts/3d/zones.gd")
+const StreetLights := preload("res://scripts/3d/street_lights.gd")
+const Plants := preload("res://scripts/3d/plants.gd")
 const BUILDING := preload("res://shader/city_building.gdshader")
 const GRID := preload("res://shader/grid_floor.gdshader")
 
@@ -40,7 +44,12 @@ const AREAS := {
 	"ZOMBIE PEN": [Vector3(-75.5, 1.25, -50), PI / 2],  # on the viewing platform
 	"GYM": [Vector3(-54, 0, 42), PI / 2],
 	"STAGE": [Vector3(80, 0, 68), 0.0],  # 8 m south of STAGE, facing it
+	"DRESSING": [Vector3(0, 0, 172), 0.0],  # on the sample street, facing its crossing
 }
+## The sample street block (assets/city/sample_block.glb, a crop of the city
+## around its central crossing at (6, -12)) sits past the hall's south edge,
+## its crossing here. K tunes and rerolls its dressing.
+const DRESS_AT := Vector3(0, 0, 162)
 const STAGE := Vector3(80, 0, 60)
 ## Zoo rows with a fixed z; the rest (props) follow on from z = -40.
 const ZOO_Z := {"CHARACTERS": -10.0, "WEAPONS": -16.0, "STREET LIGHTS": -30.0}
@@ -108,6 +117,12 @@ var _stage_spin := true
 var _spots: Array = []   # SpotLight3D per SPOTS entry
 var _spot_k := 1.0       # ring scale for the shown exhibit
 var _spot_mid := 1.0     # height the spots aim at
+var _dress: Node3D       # dressing.gd on the sample street
+var _dress_lights: Node3D
+var _dress_panel: CanvasLayer
+var _dress_info: Label
+var _dress_rng := RandomNumberGenerator.new()
+var _dress_seed := 0
 
 
 # ------------------------------------------------------------------ setup
@@ -125,6 +140,7 @@ func _enter_tree() -> void:
 	_wall("Building_cover_b", Vector3(60, 0, -14), Vector3(12.0, 3.0, 0.4))
 	_build_stations()
 	_build_gym()
+	_build_dressing()
 
 
 func _ready() -> void:
@@ -144,6 +160,7 @@ func _ready() -> void:
 	_lookdev_stand(Vector3(-5, 0, 3))
 	_build_panel()
 	_build_stage()
+	_build_dressing_panel()
 	go("LIGHTING LAB")
 	(func() -> void: _moon().light_energy = _sliders.moon.value).call_deferred()
 	_after_navmesh()
@@ -203,18 +220,18 @@ func _build_floor() -> void:
 	body.name = "Floor"
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
-	shape.shape.size = Vector3(220, 1, 180)
+	shape.shape.size = Vector3(220, 1, 260)  # z -160..100: the zoo's rows run past -96
 	shape.position.y = -0.5
 	body.add_child(shape)
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(220, 180)
+	pm.size = Vector2(220, 260)
 	mi.mesh = pm
 	var mat := ShaderMaterial.new()
 	mat.shader = GRID
 	mi.material_override = mat
 	body.add_child(mi)
-	body.position = Vector3(0, 0, 10)
+	body.position = Vector3(0, 0, -30)
 	_city.add_child(body)
 	for x in range(-50, 51, 5):  # metre rulers along the two axes through spawn
 		_floor_mark(str(x), Vector3(x, 0.01, 12))
@@ -519,6 +536,93 @@ func _on_track_line(body: Node3D, end: String) -> void:
 ## Every exhibit as [group, label, kind, arg]; _make(kind, arg) builds one. The
 ## zoo lays them out in rows, the stage (P) shows one at a time. Asset folders
 ## are listed, so a dropped-in .glb shows up in both.
+## The sample street: the crop's own ground, buildings and roads under City (so
+## the commander's navmesh covers it), its own street lights, and a Dressing
+## named "Dressing" so the commander waits for it before baking.
+func _build_dressing() -> void:
+	var sample: Node3D = load("res://assets/city/sample_block.glb").instantiate()
+	sample.name = "SampleBlock"
+	sample.position = DRESS_AT - Vector3(6, 0, -12)
+	_city.add_child(sample)
+	_dress_lights = StreetLights.new()
+	_dress_lights.name = "SampleLights"
+	_dress_lights.roads = ^"../City/SampleBlock/Roads"
+	add_child(_dress_lights)
+	_dress = Dressing.new()
+	_dress.name = "Dressing"
+	_dress.city = ^"../City/SampleBlock"
+	_dress.lights = ^"../SampleLights"
+	add_child(_dress)
+	_dress_rng.seed = 7
+	_dress.generated.connect(_dress_label)
+
+
+## K: REROLL, the zone switch, and how full the street is (Balance.DRESSING
+## numbers, changed on this street's copy only).
+func _build_dressing_panel() -> void:
+	var v := VBoxContainer.new()
+	_dress_panel = _modal(v, 320.0)
+	_head(v, "DRESSING   [K] CLOSE")
+	var reroll := Button.new()
+	reroll.text = "REROLL"
+	reroll.pressed.connect(_reroll)
+	v.add_child(reroll)
+	var zones := HBoxContainer.new()
+	v.add_child(zones)
+	for z in [["CALM", 0.0], ["MIXED", -1.0], ["WRECKED", 1.0]]:
+		var b := Button.new()
+		b.text = z[0]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_set_zone.bind(z[1]))
+		zones.add_child(b)
+	_dress_info = Label.new()
+	_dress_info.theme_type_variation = "MicroLabel"
+	v.add_child(_dress_info)
+	_head(v, "HOW FULL")
+	var T: Dictionary = _dress.tuning
+	for row in [["dress_park_calm", "Parked cars (calm)", T.park_chance, "calm", 1.0],
+			["dress_park_wreck", "Parked cars (wrecked)", T.park_chance, "wrecked", 1.0],
+			["dress_bins", "Bins", T, "bin_chance", 1.0],
+			["dress_bags", "Bags against walls", T, "wall_bag_chance", 1.0],
+			["dress_back", "Alley spots used", T, "back_wall_chance", 1.0],
+			["dress_weeds_calm", "Weeds per m (calm)", T.weeds_per_m, "calm", 2.0],
+			["dress_weeds_wreck", "Weeds per m (wrecked)", T.weeds_per_m, "wrecked", 2.0],
+			["dress_barricades", "Barricades (max)", T.scenes, "barricade", 8.0],
+			["dress_burnt", "Burnt cars (max)", T.scenes, "burnt_car", 10.0],
+			["dress_camps", "Camps (max)", T.scenes, "camp", 6.0]]:
+		var d: Dictionary = row[2]
+		var key: String = row[3]
+		_slider(v, row[0], row[1], 0.0, row[4], float(d[key]), func(x: float) -> void:
+			d[key] = x
+			if _dress.done:
+				_reroll(true))
+
+
+## A new layout (new seed), or the same seed again after a change.
+func _reroll(same := false) -> void:
+	if not same:
+		_dress_seed = _dress_rng.randi()
+	_dress.generate(_dress_seed)
+	_dress_lights.rebuild()  # lamp states follow the new zones on the next physics frame
+	get_node("Rig/Commander").rebake_nav()
+
+
+## CALM 0 / MIXED -1 / WRECKED 1: the whole street reads that damage.
+func _set_zone(v: float) -> void:
+	Zones.override = v
+	_reroll(true)
+
+
+func _dress_label() -> void:
+	if _dress_info:
+		_dress_info.text = "seed %d · %d items · %d ms" % [_dress_seed if _dress_seed else GameState.world_seed,
+				_dress.layout.size(), _dress.last_ms]
+
+
+func _exit_tree() -> void:
+	Zones.override = -1.0  # the switch must not leak into the next match
+
+
 func _catalogue() -> Array:
 	var out := [["CHARACTERS", "adventurer", "person", ["res://assets/characters/adventurer.glb", "CharacterArmature|", 1.0]]]
 	for m in Npc.MODELS:
@@ -539,6 +643,16 @@ func _catalogue() -> Array:
 			for f: String in _glbs("res://assets/props/" + cat):
 				if BURNS.any(func(b): return f.contains("/props/" + b)):
 					out.append(["BURNT" if st == Prop3D.State.BURNT else "BURNING", f.get_file().get_basename(), "prop", [f, st]])
+	# the city dressing (dressing.gd): what you can shove, weeds that bend, the scenes
+	for id in ["bag", "bin", "cart"]:
+		for f: String in Dressing.ITEMS[id].paths:
+			out.append(["PUSHABLES", f.get_file().get_basename(), "pushable", [id, f]])
+	for v in Dressing.TRASH:
+		out.append(["PUSHABLES", "trash, " + v, "pushable", ["trash", "trash:" + v]])
+	for f: String in Dressing.ITEMS.plant.paths:
+		out.append(["PLANTS", f.get_file().get_basename(), "plants", f])
+	for f in [Dressing.BARRICADE, Dressing.PILEUP, Dressing.BURNT_CAR, Dressing.CAMP, Dressing.BIN_TRASH, Dressing.DUMPSTER_TRASH]:
+		out.append(["SCENES", f.get_file().get_basename(), "scene", f])
 	out.append(["LOOT", "crate", "crate", null])  # the zoo's loot row is _reset_loot's
 	for k in Pickup3D.Kind.size():
 		out.append(["LOOT", Pickup3D.Kind.keys()[k].to_lower(), "pickup", k])
@@ -576,6 +690,16 @@ func _make(kind: String, arg) -> Array:
 			return [_prop(arg[0], arg[1]), -1.0]
 		"crate":
 			return [Crate.new(), 2.0]
+		"pushable":  # shove it, shoot it
+			return [_dress.make_node({id = arg[0], path = arg[1], xform = Transform3D(), state = 0}), 2.0]
+		"plants":  # a patch of five, bends when walked through or shot near
+			var pl = Plants.new()
+			for off in [Vector3(-0.6, 0, -0.6), Vector3(0.6, 0, -0.5), Vector3.ZERO, Vector3(-0.5, 0, 0.6), Vector3(0.6, 0, 0.6)]:
+				pl.add(load(arg), Transform3D(Basis(Vector3.UP, off.x * 3.0 + off.z), off))
+			pl.ready.connect(pl.build)
+			return [pl, 4.0]
+		"scene":  # a dressing scene template, rolled as if wrecked
+			return [_dress.preview_scene(arg, 1), -1.0]
 		"pickup":
 			var p = Pickup3D.new()
 			p.kind = arg
@@ -831,6 +955,8 @@ func _show(i: int) -> void:
 	var node: Node3D = _make(_cat[i][2], _cat[i][3])[0]
 	_spin.erase(node)  # the turntable does the spinning (SPIN toggle)
 	_turntable.add_child(node)
+	for rb in node.find_children("*", "RigidBody3D", true, false) + ([node] if node is RigidBody3D else []):
+		rb.freeze = true  # the turntable moves it, not physics
 	var box := _bounds(node)
 	node.position -= Vector3(box.get_center().x, 0, box.get_center().z)
 	_stage_sign.text = _cat[i][1].to_upper()
@@ -1021,15 +1147,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_G:
 			_grab()
 		KEY_L:
-			_toggle(_panel, _picker)
+			_toggle(_panel)
 		KEY_P:
-			_toggle(_picker, _panel)
+			_toggle(_picker)
+		KEY_K:
+			_toggle(_dress_panel)
 
 
-## Opens one panel (closing the other) or closes it.
-func _toggle(open: CanvasLayer, other: CanvasLayer) -> void:
+## Opens one panel (closing the others) or closes it.
+func _toggle(open: CanvasLayer) -> void:
 	open.visible = not open.visible
-	other.visible = false
+	for other in [_panel, _picker, _dress_panel]:
+		if other != open:
+			other.visible = false
 	_free_mouse(open.visible)
 
 

@@ -127,13 +127,16 @@ scripts/ui/        # 3D HUDs (HUD kit mockup v4): hud_shooter.gd (built by viewm
 scripts/           # Shared logic, autoloads, RefCounted helpers (see below)
   loot_table.gd    # LootTable — pure roll helpers (roll_item_count, roll_kind); headless-safe
   interact_pick.gd # Interact — choose_nearest() contextual interact resolver
-scenes/game/       # the 3D game: city.tscn (map + environment + Rig), rig.tscn (player,
+scenes/dressing/   # dressing scene templates (dressing_scene.gd root + dressing_slot.gd children):
+                   #   barricade, pileup, burnt_car, camp, bin_trash, dumpster_trash
+scenes/game/       # the 3D game: city.tscn (map + Dressing + environment + Rig), rig.tscn (player,
                    #   camera, viewmodel, HUDs, commander, ESC menu; shared with the museum)
 scenes/museum/     # museum.tscn: test museum = City (built by scripts/museum/museum.gd)
                    #   + WorldEnvironment + Rig. Zoo / lighting lab / facade wall / survivors /
                    #   stations (dummies, surfaces, pen) / gym / stage (P picker, one exhibit
                    #   on a turntable; zoo + stage share _catalogue/_make); reset posts = Post.use() on E;
-                   #   areas() + go() feed the ESC menu's "Go to" list
+                   #   areas() + go() feed the ESC menu's "Go to" list; DRESSING = the sample
+                   #   street (assets/city/sample_block.glb) + its own lamps + Dressing, K panel
 scenes/test/       # 3D camera/aim test scenes (Brief 11) - 4 daylight + 4 night
                    #   + test_structures.tscn (overhang + room). Standalone, F6.
 scripts/test/      # camera_rig.gd (4 view modes) + test_player.gd (locomotion,
@@ -159,7 +162,20 @@ scripts/3d/        # city_import.gd — post-import for the OSM city GLB: materi
                    #   street_light.gd — StreetLight (@tool): lamp + its states; roll() = deterministic
                    #     state from position (calm/wrecked odds by damage noise, Balance.STREET_LIGHTS);
                    #     shatter() when a bullet hits its LensHitbox (glass gone -> dark or sparking)
-                   #   street_lights.gd — lines the road mesh's kerbs with StreetLights at runtime
+                   #   street_lights.gd — lines the road mesh's kerbs with StreetLights at runtime; rebuild()
+                   #   zones.gd — calm / wrecked noise per match (setup(seed, rect, share)); lamps + dressing
+                   #   dressing.gd — the city dressing: Dressing node after City in city.tscn. Match start:
+                   #     _ready seeds GameState.world_seed + zones -> 2 physics frames (lamps placed) ->
+                   #     generate(seed) -> commander bakes the navmesh (waits for `generated`) -> horde,
+                   #     survivors, crates. Passes decide first (own rng each, static-map rays, own
+                   #     occupancy grid), then build nodes. ITEMS maps ids to models + body kind.
+                   #   dressing_spots.gd — pure spot finding from road/footway UVs: parking, centrelines,
+                   #     junctions, street-distance grid (no physics/textures: the headless server agrees)
+                   #   dressing_scene.gd / dressing_slot.gd — scene templates (scenes/dressing/*.tscn)
+                   #   pushable_3d.gd — shove-able RigidBody (bags, bins, carts: layer 8, stop bullets,
+                   #     one owner; loose trash: layer 10, bullets pass, local only); push() = one entry
+                   #   plants.gd — weeds/bushes as MultiMeshes (shader/plant_bend.gdshader), bend from
+                   #     bodies and hits (ImpactFx.spawn pulses group "plants"), no colliders
                    #   commander.gd — 3D zombie commander (TAB swap with the FP shooter): RTS camera,
                    #     selection/orders/stances/groups/rally/merge, building fade, runtime navmesh bake
                    #   commander_fog.gd — commander fog of war: 2D light/occluder SubViewports -> vis +
@@ -295,7 +311,10 @@ addons/godot_ai/   # MCP plugin — IGNORE
 - **Authoritative server:** gameplay mutations happen server-side; clients send
   input. Spawners replicate bullets/entities. Check `multiplayer.is_server()`
   patterns before adding state changes.
-- **Physics layers:** 1 player, 2 zombie, 3 bullet, 4 npc.
+- **Physics layers:** 1 player, 2 zombie, 3 bullet, 4 npc. 3D game: 1 world + solid props
+  (the navmesh bakes mask 1 only), 2 zombie capsules, 4 NPCs, 5 lamp debris, 6 zombie part
+  hitboxes, 7 loot (interact ray), 8 shared pushables (bags/bins/carts), 9 the museum's grab
+  areas, 10 loose trash (outside `ImpactFx.SHOT_MASK`; `ImpactFx.shot_through` knocks it).
 - **Groups:** `zombies`, `shooter`, `fast_zombie`, `npcs`, `pickups`, `loot_boxes`.
 - **Pure math in RefCounted helpers** (`AimModel`, `Melee`, `NpcAim`, `Weapons`,
   `LootTable`, `Interact`, `CombatMath`, `Targeting`, `StanceLogic`, `MinimapMath`)

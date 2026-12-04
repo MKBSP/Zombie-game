@@ -291,6 +291,9 @@ is cheap to fix on one block and brutal across a finished city.
 
 ### 9.1 S2 is a slice, not a city
 
+*Update 2026-12-04:* the prop scatter is built for the whole small city as a generator,
+new every match: `docs/superpowers/specs/2026-12-04-map-dressing-design.md`.
+
 S2 needs a **playable slice**: a nav bake, collision, materials and prop scatter
 on one street. The existing greybox corridor is already adequate. The full map
 is an art track running **parallel to** systems work, never ahead of it —

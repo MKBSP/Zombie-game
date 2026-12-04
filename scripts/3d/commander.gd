@@ -44,6 +44,7 @@ const ROOF_CLEAR := 4.0      # camera keeps this far above the roof under it
 @export var fp_rig_path: NodePath = ^"../CameraRig"
 @export var city_path: NodePath = ^"../City"
 @export var lights_path: NodePath = ^"../StreetLights"  # standing poles go into the navmesh
+@export var dressing_path: NodePath = ^"../Dressing"  # cars, dumpsters... carved out of the navmesh
 @export var horde_size := 15            # Balance.WORLD.base_zombie_count; + 1 master
 @export var spawn_point := Vector3(-35, 0, -4)  # on the long diagonal street, ~45 m from the shooter
 @export var start_active := false     # also true when the menu picked the zombie role
@@ -134,6 +135,11 @@ func _bake_nav() -> void:
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		lights.add_to_group("nav_source")
+	var dressing := get_node_or_null(dressing_path)
+	if dressing:  # dressing.gd places the city's props two physics frames in
+		if not dressing.done:
+			await dressing.generated
+		dressing.add_to_group("nav_source")
 	var nm := NavigationMesh.new()
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
@@ -145,7 +151,7 @@ func _bake_nav() -> void:
 	_region = NavigationRegion3D.new()
 	_region.navigation_mesh = nm
 	add_child(_region)
-	_region.bake_finished.connect(_spawn_horde)
+	_region.bake_finished.connect(_spawn_horde, CONNECT_ONE_SHOT)  # rebake_nav() must not spawn a second horde
 	_region.bake_navigation_mesh(true)
 
 
@@ -176,10 +182,29 @@ func _spawn_horde() -> void:
 	var walk := Rect2(verts[0].x, verts[0].z, 0, 0)
 	for v in verts:
 		walk = walk.expand(Vector2(v.x, v.z))
-	var crates: Array = Crate.spawn_all(get_parent(), walk, Balance.LOOT_3D.seed, [_player.global_position] if _player else []) if spawn_crates else []
+	var crates: Array = Crate.spawn_all(get_parent(), walk, _match_seed(), [_player.global_position] if _player else []) if spawn_crates else []
 	if not (spawn_horde or spawn_npcs or spawn_crates):
 		return
 	_say("Horde ready: %d + master · %d survivors, %d crates out there" % [horde_size, npcs.size(), crates.size()])
+
+
+## The match seed (GameState.world_seed, set by dressing.gd or the server);
+## Balance.LOOT_3D.seed where there is none (the museum).
+func _match_seed() -> int:
+	var gs := get_node_or_null("/root/GameState")
+	return gs.world_seed if gs and gs.world_seed != 0 else Balance.LOOT_3D.seed
+
+
+## Bake the navmesh again (the museum's REROLL re-dresses its sample street).
+## While a bake is running, one more is queued behind it.
+func rebake_nav() -> void:
+	if _region == null:
+		return
+	if _region.is_baking():
+		if not _region.bake_finished.is_connected(rebake_nav):
+			_region.bake_finished.connect(rebake_nav, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+		return
+	_region.bake_navigation_mesh(true)
 
 
 ## A zombie joining the horde from elsewhere (an NPC that turned).

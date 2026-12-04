@@ -314,6 +314,41 @@ const STREET_LIGHTS := {
 	fade_m = 90.0,            # and further than this switch off
 }
 
+# --- City dressing (scripts/3d/dressing.gd, zones.gd) -----------------------
+# Spec: docs/superpowers/specs/2026-12-04-map-dressing-design.md. Tune in the
+# museum's DRESSING area (K). Copied at runtime (const dicts are read-only).
+const DRESSING := {
+	force_seed = 0,            # 0 = a new layout every single-player match; else this seed
+	wrecked_share = 0.4,       # of the map, every match (zones.gd moves the line to hit it)
+	zone_blend = 0.15,         # noise band over which calm fades into wrecked
+	mass = { bag = 4.0, bin = 8.0, cart = 15.0, trash = 0.3 },  # kg (pushable_3d.gd)
+	shot_impulse = 1.5,        # a hit knocks an item at this speed (m/s), whatever its mass
+	# road rules
+	park_spacing_m = 6.5,      # parking slots along each kerb
+	park_inset_m = 1.3,        # slot line this far into the road (a car's middle)
+	park_chance = { calm = 0.45, wrecked = 0.3 },
+	angled_chance = 0.6,       # wrecked: a car left at an angle toward the middle
+	burnt_chance = 0.5,        # wrecked only
+	burning_chance = 0.15,     # wrecked only
+	lane_m = 2.0,              # a free strip this wide beside every vehicle: every road keeps a lane
+	big_vehicle_chance = 0.15, # main street slots: bus or delivery truck
+	kerb_spacing_m = 9.0,      # kerb item spots, 0.6 m behind the kerb
+	bin_chance = 0.35,
+	hydrant_chance = 0.12,
+	cart_chance = 0.2,         # main street kerbs
+	tipped_chance = 0.4,       # wrecked: a bin lies on its side
+	couch_chance = 0.05,       # wrecked kerbs
+	lamp_clear_m = 1.2,        # no item this close to a lamp pole
+	wall_bag_chance = 0.25,    # a pile of 1-3 bags against the building behind a kerb spot
+	spawn_clear_m = 5.0,       # nothing around the shooter's start and the horde's spawn
+	edge_margin_m = 8.0,       # nothing this close to the map's cut edge (clipped road strips)
+	scenes = { barricade = 4, pileup = 2, burnt_car = 5, camp = 3 },  # at most, per match (wrecked areas)
+	yard_cell_m = 14.0,        # alleys / yards: about one spot per this square
+	yard_min_street_m = 6.0,   # a yard is at least this far from any road or pavement
+	back_wall_chance = 0.6,    # a back-wall spot gets a dumpster, pallets or a barrel
+	weeds_per_m = { calm = 0.5, wrecked = 0.15 },  # along kerbs and wall bases (plants.gd)
+}
+
 # --- Headshots (Phase 2) ---------------------------------------------------
 const HEADSHOT := {
 	radius_px = 5.0,   # center crit zone radius, same on every zombie

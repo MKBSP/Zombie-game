@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" uid="uid://cmvqd8b8sm3q6" path="res://assets/city/westvillage_small.glb" id="1_cot1k"]
 [ext_resource type="Script" uid="uid://dmq1h0f5jehh" path="res://scripts/3d/street_lights.gd" id="6_64dut"]
 [ext_resource type="PackedScene" path="res://scenes/game/rig.tscn" id="9_rig"]
+[ext_resource type="Script" path="res://scripts/3d/dressing.gd" id="10_dress"]
 
 [sub_resource type="Environment" id="Environment_ps6bg"]
 background_mode = 1
@@ -27,6 +28,10 @@ volumetric_fog_ambient_inject = 0.25
 [node name="Game" type="Node3D" unique_id=1812326258]
 
 [node name="City" parent="." unique_id=1913698188 instance=ExtResource("1_cot1k")]
+
+[node name="Dressing" type="Node3D" parent="."]
+script = ExtResource("10_dress")
+avoid = Array[Vector3]([Vector3(8, 0, 12)])
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1916244625]
 environment = SubResource("Environment_ps6bg")

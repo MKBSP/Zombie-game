@@ -1,0 +1,60 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/3d/dressing_scene.gd" id="1_scene"]
+[ext_resource type="Script" path="res://scripts/3d/dressing_slot.gd" id="2_slot"]
+
+[node name="BinTrash" type="Node3D"]
+script = ExtResource("1_scene")
+where = "kerb"
+calm_weight = 1.0
+wrecked_weight = 1.0
+radius = 1.5
+
+[node name="Bin" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+script = ExtResource("2_slot")
+pick = PackedStringArray("bin")
+yaw_jitter_deg = 20
+anchor = true
+
+[node name="Trash" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0, 0.2)
+script = ExtResource("2_slot")
+pick = PackedStringArray("trash")
+chance = 0.6
+yaw_jitter_deg = 180
+
+[node name="Trash2" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0, -0.1)
+script = ExtResource("2_slot")
+pick = PackedStringArray("trash")
+chance = 0.6
+yaw_jitter_deg = 180
+
+[node name="Trash3" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 0, 0.8)
+script = ExtResource("2_slot")
+pick = PackedStringArray("trash")
+chance = 0.6
+yaw_jitter_deg = 180
+
+[node name="Trash4" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0, 0.75)
+script = ExtResource("2_slot")
+pick = PackedStringArray("trash")
+chance = 0.6
+yaw_jitter_deg = 180
+
+[node name="Trash5" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 0, -0.5)
+script = ExtResource("2_slot")
+pick = PackedStringArray("trash")
+chance = 0.6
+yaw_jitter_deg = 180
+
+[node name="Trash6" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 0, 0.6)
+script = ExtResource("2_slot")
+pick = PackedStringArray("trash")
+chance = 0.6
+yaw_jitter_deg = 180

@@ -555,6 +555,7 @@ func _shooting(delta: float) -> void:
 		q.collision_mask = ImpactFx.SHOT_MASK
 		q.exclude = [get_rid()]
 		var hit := space.intersect_ray(q)
+		ImpactFx.shot_through(space, from, q.to if hit.is_empty() else hit.position, dir)
 		if hit.is_empty():
 			continue
 		ImpactFx.spawn(ImpactFx.root_of(self), hit.position, hit.normal, ImpactFx.surface_of(hit.collider, hit.normal), true, dir)

@@ -57,11 +57,11 @@ func _init() -> void:
 
 	# --- carry rules: always pistol + torch, one heavy, one melee (2D slots) ---
 	_check("start is pistol+torch", L.START == L.PISTOL_TORCH)
-	_check("start has no heavies", L.available(-1, -1, false) == [L.EMPTY, L.TORCH, L.PISTOL, L.PISTOL_TORCH])
+	_check("start: only pistol+torch to pick (no hands, no torch or pistol alone)", L.available(-1, -1, false) == [L.PISTOL_TORCH])
 	_check("rifle adds rifle only", L.RIFLE in L.available(W.RIFLE, -1, false) and not L.SHOTGUN in L.available(W.RIFLE, -1, false))
 	_check("uzi is the machine-gun slot", L.UZI in L.available(W.MACHINEGUN, -1, false))
 	_check("bat adds bat", L.BAT in L.available(-1, W.MELEE, false))
-	_check("cheat has all 8", L.available(-1, -1, true).size() == 8)
+	_check("cheat has every weapon", L.available(-1, -1, true) == [L.PISTOL_TORCH, L.SHOTGUN, L.RIFLE, L.UZI, L.BAT])
 	var t: Dictionary = L.take(W.RIFLE, -1, W.SHOTGUN)
 	_check("second heavy swaps", t.heavy == W.SHOTGUN and t.dropped == W.RIFLE and not t.refill)
 	t = L.take(W.RIFLE, -1, W.RIFLE)
@@ -73,7 +73,9 @@ func _init() -> void:
 	t = L.take(-1, -1, W.RIFLE)
 	_check("first heavy drops nothing", t.heavy == W.RIFLE and t.dropped == -1)
 	_check("gave rifle away -> pistol+torch", L.fallback(L.RIFLE, L.available(-1, -1, false)) == L.START)
-	_check("kept loadout stays", L.fallback(L.PISTOL, L.available(-1, -1, false)) == L.PISTOL)
+	_check("kept loadout stays", L.fallback(L.PISTOL_TORCH, L.available(-1, -1, false)) == L.PISTOL_TORCH)
+	_check("put away stays put away", L.fallback(L.EMPTY, L.available(-1, -1, false)) == L.EMPTY)
+	_check("torch alone is no longer a choice", L.fallback(L.TORCH, L.available(-1, -1, false)) == L.START)
 
 	print("FAILURES: %d" % _failures if _failures else "ALL PASS")
 	quit(1 if _failures else 0)

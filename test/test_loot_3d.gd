@@ -16,10 +16,18 @@ class FakeVm extends Node:
 	var mags := 0
 	var gave := -1
 	var drop_on_give := -1
+	var items := {medpack = 0, bandage = 0}
+	var full := false
 	var _player := FakePlayer.new()
 
 	func add_pistol_mag() -> void:
 		mags += 1
+
+	func take_item(item: String) -> bool:
+		if full:
+			return false
+		items[item] += 1
+		return true
 
 	func give(id: int, _ammo := {}) -> int:
 		gave = id
@@ -63,11 +71,16 @@ func _initialize() -> void:
 	Pick.drop(root, Vector3.ZERO, Pick.Kind.AMMO_MAG).collect(vm)
 	_check("ammo mag -> one pistol mag", vm.mags == 1)
 	Pick.drop(root, Vector3.ZERO, Pick.Kind.BANDAGE).collect(vm)
-	_check("bandage heals heal_bandage", vm._player.healed == Balance.LOOT.heal_bandage)
 	Pick.drop(root, Vector3.ZERO, Pick.Kind.MEDPACK).collect(vm)
-	_check("medpack heals heal_medipack", vm._player.healed == Balance.LOOT.heal_bandage + Balance.LOOT.heal_medipack)
+	_check("bandage and medpack go into the inventory", vm.items.bandage == 1 and vm.items.medpack == 1)
+	_check("...and heal nothing yet (used from the Q wheel)", vm._player.healed == 0)
 	await process_frame
 	_check("taken pickups are gone", _pickups().is_empty())
+	vm.full = true
+	Pick.drop(root, Vector3.ZERO, Pick.Kind.MEDPACK).collect(vm)
+	await process_frame
+	_check("a medpack you have no room for stays", _pickups().size() == 1)
+	_pickups()[0].free()
 	vm.drop_on_give = W.RIFLE
 	var sg = Pick.drop(root, Vector3(2, 0, 3), Pick.Kind.SHOTGUN)
 	_check("pickups are interact-only (layer 64, no mask)", sg.collision_layer == 64 and sg.collision_mask == 0)

@@ -121,7 +121,8 @@ scenes/            # Game scenes, each .tscn paired with its .gd
                    #   (code-built, no .tscn), game_over, hud, aim_cursor;
                    #   ZOMBIE COMMAND widgets: game_bg, logo_lockup, menu_widgets
 scripts/ui/        # 3D HUDs (HUD kit mockup v4): hud_shooter.gd (built by viewmodel.gd; polls the
-                   #   viewmodel + player) and hud_commander.gd (built by commander.gd; bottom panel,
+                   #   viewmodel + player; follower health bars), weapon_wheel.gd (hold Q: weapons +
+                   #   medpacks / bandages, built by viewmodel.gd) and hud_commander.gd (built by commander.gd; bottom panel,
                    #   feed, groups; the commander's map sits in its right slot). Zombie bodies render
                    #   on layer 4 (zombie_body.RENDER_LAYER) so the shooter's map can leave them out
 scripts/           # Shared logic, autoloads, RefCounted helpers (see below)
@@ -155,7 +156,8 @@ scripts/3d/        # city_import.gd — post-import for the OSM city GLB: materi
                    #   loot_scatter.gd — pure seeded jittered-grid scatter (crates: random but even);
                    #     LootCrate.spawn_all() feeds it the navmesh bounds and slides spots to walls
                    #   pickup_3d.gd — loot on the ground (physics layer 7 = interact ray only): ammo mag,
-                   #     bandage, medpack, or a weapon via viewmodel.give() (the one it replaces drops)
+                   #     bandage / medpack into viewmodel.items (take_item; used from the Q wheel via
+                   #     use_item), or a weapon via viewmodel.give() (the one it replaces drops)
                    #   impact_fx.gd — shared hit effects: surface_of() (collider meta "surface", else
                    #     normal -> ground/wall) + spawn() burst & bullet hole per Balance.IMPACT; used by
                    #     shooter and survivor shots; particles() = idle one-shot burst (caller emits)

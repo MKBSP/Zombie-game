@@ -392,6 +392,8 @@ const LOOT := {
 	# Heal amounts.
 	heal_bandage = 10,
 	heal_medipack = 50,
+	# 3D: how many of each the shooter can carry (used from the Q wheel).
+	carry = {medpack = 2, bandage = 5},
 	# Burst: items land within burst_radius_px of the box, kept burst_min_sep_px
 	# apart, animating over burst_tween_time seconds.
 	burst_radius_px = 64.0,

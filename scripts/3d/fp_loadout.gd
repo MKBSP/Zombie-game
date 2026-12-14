@@ -21,16 +21,16 @@ const KEY := {W.PISTOL: "pistol", W.SHOTGUN: "shotgun", W.RIFLE: "rifle", W.MACH
 const START := PISTOL_TORCH
 
 
-## Loadouts the shooter can select: hands, torch and pistol always, plus the
-## heavy and the bat if carried. `all` = the debug cheat.
+## Loadouts the shooter can pick (Q wheel, keys, mouse wheel), in wheel order:
+## pistol + torch always, plus the heavy and the bat if carried. Hands (EMPTY)
+## is never picked, only reached by putting the weapon in hand away; torch and
+## pistol alone are no longer offered. `all` = the debug cheat.
 static func available(heavy: int, melee: int, all: bool) -> Array:
-	if all:
-		return range(COUNT)
-	var out := [EMPTY, TORCH, PISTOL, PISTOL_TORCH]
+	var out := [PISTOL_TORCH]
 	for n in [SHOTGUN, RIFLE, UZI]:
-		if WEAPON[n] == heavy:
+		if all or WEAPON[n] == heavy:
 			out.append(n)
-	if melee != -1:
+	if all or melee != -1:
 		out.append(BAT)
 	return out
 
@@ -48,9 +48,9 @@ static func take(heavy: int, melee: int, id: int) -> Dictionary:
 	return out
 
 
-## Stay on `loadout` if still selectable, else back to START.
+## Stay on `loadout` if still selectable (or put away), else back to START.
 static func fallback(loadout: int, avail: Array) -> int:
-	return loadout if loadout in avail else START
+	return loadout if loadout in avail or loadout == EMPTY else START
 
 
 static func two_handed(loadout: int) -> bool:

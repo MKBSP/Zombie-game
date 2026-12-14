@@ -95,13 +95,20 @@ shooter. Also settled on the way: the camera drops *below* the roofline rather
 than widening the lens, and aiming and being under a roof want the same pose.
 
 **First-person weapons:** in the v6 scene you spawn with the pistol and torch; keys
-1–8 / mouse wheel switch between what you carry (hands, torch, pistol, pistol + torch,
-plus one heavy — shotgun, rifle or uzi — and the bat once picked up; a second heavy
-swaps out the first). LMB fire / swing, RMB aim, R reload, F torch, E use. **F9**
-(debug builds only) is the cheat: every weapon, no carry limit, and T refills ammo.
+Hold **Q** for the weapon wheel: move the mouse towards a tile and let go to draw that
+weapon or use a medpack / bandage; the camera stops turning while it's open. It shows
+only what you carry: pistol + torch (always together), plus one heavy — shotgun, rifle
+or uzi — and the bat once picked up (a second heavy swaps out the first), and the
+medpacks / bandages you have. Picking the weapon in your hand puts it away (empty
+hands). 1–8 pick the n-th weapon in the wheel (same put-away rule); the mouse wheel
+cycles them. LMB fire / swing, RMB aim, R reload, F torch, E use. **F9** (debug builds
+only) is the cheat: every weapon, no carry limit, spare ammo never runs out (you still
+reload), and T refills ammo.
 About 13 supply crates are spread evenly over the map, against walls. Where they go
 is seeded (`Balance.LOOT_3D`), and one always holds a weapon. Look at a crate and press E to open it: 1–3 items fall out (pistol ammo,
-bandage, medpack, or a weapon), and E takes each one. A prompt under the crosshair
+bandage, medpack, or a weapon), and E takes each one. Medpacks and bandages go into
+your inventory (up to `Balance.LOOT.carry`: 2 medpacks, 5 bandages) and only heal when
+used from the Q wheel (not at full health). A prompt under the crosshair
 says what E will do. Poses (hip, aim, swing keyframes, grip
 points) are constants at the top of `scripts/3d/viewmodel.gd`; 3D-only tuning in
 `Balance.FP`. Hits show where they land: dust off ground and walls, sparks off metal,
@@ -134,12 +141,14 @@ controls. Speed / sight / hearing: `Balance.ZOMBIE_3D`. Code: `scripts/3d/comman
 **HUD (from the HUD kit mockup v4):**
 - **Shooter** (`scripts/ui/hud_shooter.gd`, built by the viewmodel; quiet, no boxes):
   - A crosshair, with the E prompt under it.
+  - A small health bar over each survivor following you, seen through walls (a green
+    tick under it = armed).
   - Bottom left: followers (and how many are armed), and health as a big number
     plus a segmented bar. It turns red under 30%, and the screen edges go red.
   - Bottom right: your left and right hand (or BOTH HANDS for a two-hander),
     each with its ammo as a number and blocks, a reload bar, and a row of
     everything you carry by its key (green = in hand). The row grows with ammo
-    for a moment after a switch.
+    for a moment after a switch. Above the row: the medpacks and bandages you carry.
   - The map is top right. It shows streets, you and your followers, never
     zombies, which have their own render layer (`zombie_body.RENDER_LAYER`).
 - **Commander** (`scripts/ui/hud_commander.gd`; boxed, laid out like Age of

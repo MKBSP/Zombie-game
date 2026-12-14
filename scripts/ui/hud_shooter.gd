@@ -25,6 +25,9 @@ var _reload_fill: ColorRect
 var _rack: HBoxContainer
 var _low: ColorRect
 var _cheat: Label
+var _items: Label          # carried medpacks / bandages
+var _tags: Control         # a health bar over each follower
+var _followers: Array = []
 var _sig := ""             # what the hands/rack show; rebuilt only when it changes
 var _last_loadout := -1
 var _switch_t := 0.0
@@ -52,6 +55,12 @@ void fragment() {
 	_low.material = ShaderMaterial.new()
 	_low.material.shader = sh
 	root.add_child(_low)
+
+	_tags = Control.new()
+	_tags.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tags.draw.connect(_draw_tags)
+	root.add_child(_tags)
 
 	var xh := Control.new()  # four ticks
 	xh.set_anchors_preset(Control.PRESET_CENTER)
@@ -129,6 +138,8 @@ void fragment() {
 	rb.add_child(_reload_fill)
 	_reload.add_child(rb)
 	wpn.add_child(_reload)
+	_items = _label("", 12, UIStyle.ASH, 3, HORIZONTAL_ALIGNMENT_RIGHT)
+	wpn.add_child(_items)
 	_rack = HBoxContainer.new()
 	_rack.alignment = BoxContainer.ALIGNMENT_END
 	_rack.add_theme_constant_override("separation", int(5 * U))
@@ -160,6 +171,12 @@ func _process(delta: float) -> void:
 	var armed := f.filter(func(n): return n.weapon_id != -1).size()
 	_follow.visible = not f.is_empty()
 	_follow.text = "FOLLOWERS %d%s" % [f.size(), "  ·  %d ARMED" % armed if armed else ""]
+	_followers = f
+	_tags.visible = not vm._wheel.visible
+	_tags.queue_redraw()
+	var it: Dictionary = vm.items
+	_items.visible = it.medpack + it.bandage > 0
+	_items.text = "Q  MEDPACK %d  ·  BANDAGE %d" % [it.medpack, it.bandage]
 
 	_cheat.visible = vm.cheat
 	var lo: int = vm.loadout
@@ -177,6 +194,26 @@ func _process(delta: float) -> void:
 		_sig = sig
 		_build_hands(lo)
 		_build_rack(lo)
+
+
+## A small health bar over the head of every survivor you saved (following you),
+## through walls, so you can see where they are and how they're doing.
+func _draw_tags() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _player.is_dead:
+		return
+	var w := 46.0 * U
+	for n in _followers:
+		var head: Vector3 = n.global_position + Vector3.UP * 2.05
+		if cam.is_position_behind(head):
+			continue
+		var frac := clampf(float(n.hp) / n.max_hp, 0.0, 1.0)
+		var r := Rect2(cam.unproject_position(head) - Vector2(w / 2.0, 0.0), Vector2(w, 5.0 * U))
+		_tags.draw_rect(r.grow(1.0), Color(0, 0, 0, 0.6))
+		_tags.draw_rect(Rect2(r.position, Vector2(w * frac, r.size.y)), \
+				UIStyle.ASH if frac > 0.6 else UIStyle.LURE_YELLOW if frac > 0.3 else UIStyle.HEMORRHAGE)
+		if n.weapon_id != -1:  # armed: a green tick under the bar
+			_tags.draw_rect(Rect2(r.position + Vector2(w / 2.0 - 3.0, r.size.y + 3.0), Vector2(6, 2)), UIStyle.INFECTION)
 
 
 func _ammo_sig() -> String:
@@ -256,9 +293,9 @@ func _build_rack(lo: int) -> void:
 		c.queue_free()
 	var wide := _switch_t > 0.0
 	_rack.modulate.a = 1.0 if wide else 0.8
-	for n: int in vm._avail():
-		if n == L.EMPTY:
-			continue
+	var av: Array = vm._avail()
+	for i in av.size():
+		var n: int = av[i]
 		var on := n == lo
 		var cell := PanelContainer.new()
 		var sb := UIStyle.cut_box(Color(0.024, 0.016, 0.008, 0.8), UIStyle.INFECTION if on else UIStyle.BORDER, UIStyle.fade(UIStyle.INFECTION, 0.45) if on and wide else Color.TRANSPARENT, 6 if on and wide else 0, 4.0)
@@ -270,11 +307,11 @@ func _build_rack(lo: int) -> void:
 		cell.custom_minimum_size.x = (106 if wide else 64) * U
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", int(2 * U))
-		v.add_child(_label(str(n + 1), 10, UIStyle.INFECTION if on else UIStyle.MOSS, 1))
+		v.add_child(_label(str(i + 1), 10, UIStyle.INFECTION if on else UIStyle.MOSS, 1))
 		v.add_child(_label(String(L.NAMES[n]).to_upper(), 13 if wide else 11, UIStyle.ASH if on else UIStyle.MOSS, 1))
 		if wide:
 			var id: int = L.WEAPON[n]
-			var a := "LIGHT" if id < 0 else ("MELEE" if L.data(n).is_melee else "%d / %d" % [vm._ammo[id].mag, vm._ammo[id].reserve])
+			var a := "MELEE" if L.data(n).is_melee else "%d / %d" % [vm._ammo[id].mag, vm._ammo[id].reserve]
 			v.add_child(_label(a, 10, UIStyle.DIM, 1))
 		cell.add_child(v)
 		_rack.add_child(cell)

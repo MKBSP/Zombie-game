@@ -1,8 +1,8 @@
 extends StaticBody3D
 ## A loot item lying in the 3D world: out of a crate (loot_crate.gd), or a weapon
-## the shooter let go of. E on it (viewmodel._interact) applies it: a spare
-## pistol mag, a bandage or medpack, or a weapon under the carry rules (the
-## weapon it replaces drops here). Only the interact ray sees it
+## the shooter let go of. E on it (viewmodel._interact) takes it: a spare
+## pistol mag, a bandage or medpack into the inventory (used from the Q wheel),
+## or a weapon under the carry rules (the weapon it replaces drops here). Only the interact ray sees it
 ## (INTERACT_LAYER); nothing collides with it. Checked by test/test_loot_3d.gd.
 
 const W := preload("res://scripts/weapons.gd")
@@ -78,15 +78,20 @@ func label() -> String:
 	return L.NAMES[L.WEAPON.find(KIND_TO_WEAPON[kind])] if KIND_TO_WEAPON.has(kind) else LOOK[kind][1]
 
 
-## Apply to the shooter's viewmodel (viewmodel.gd) and vanish.
+## "medpack" / "bandage" for items the shooter carries and uses later, else "".
+func item() -> String:
+	return {Kind.MEDPACK: "medpack", Kind.BANDAGE: "bandage"}.get(kind, "")
+
+
+## Hand it to the shooter's viewmodel (viewmodel.gd) and vanish. A medpack or
+## bandage goes into the inventory, or stays here when there's no room.
 func collect(vm) -> void:
 	match kind:
 		Kind.AMMO_MAG:
 			vm.add_pistol_mag()
-		Kind.BANDAGE:
-			vm._player.heal(Balance.LOOT.heal_bandage)
-		Kind.MEDPACK:
-			vm._player.heal(Balance.LOOT.heal_medipack)
+		Kind.BANDAGE, Kind.MEDPACK:
+			if not vm.take_item(item()):
+				return
 		_:
 			var dropped: int = vm.give(KIND_TO_WEAPON[kind])
 			if dropped != -1:

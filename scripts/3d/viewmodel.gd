@@ -2,8 +2,10 @@ extends Node3D
 ## First-person arms + weapons for the 3D test player. Child of the player's
 ## Camera3D (scenes/game/rig.tscn).
 ##
-## Keys 1-8 / mouse wheel: hands, torch, pistol, pistol + torch, shotgun, rifle,
-## uzi, bat. LMB fires (uzi: hold) or swings, RMB aims (owned by test_player),
+## Hold Q for the weapon wheel (scripts/ui/weapon_wheel.gd); keys 1-8 and the
+## mouse wheel pick from the same list (fp_loadout.available): pistol + torch,
+## then the heavy and the bat if carried. Picking the weapon in hand puts it
+## away (empty hands). LMB fires (uzi: hold) or swings, RMB aims (owned by test_player),
 ## R reloads, F toggles the torch (test_hud), T refills ammo (test convenience).
 ## Two-handed weapons mean no torch: test_player.torch_in_hand goes false.
 ## Rules are the 2D ones (scripts/3d/fp_loadout.gd + Balance); shots are hitscan
@@ -235,6 +237,8 @@ var _last_hp := -1
 var _scope: ColorRect
 var _marker: Control        # hitmarker: four ticks around the crosshair
 var prompt := ""           # "E  open crate" etc.; drawn under the crosshair by hud_shooter.gd
+var items := {medpack = 0, bandage = 0}  # carried, used from the Q wheel
+var _wheel: Control        # scripts/ui/weapon_wheel.gd
 var _marker_t := 0.0
 
 
@@ -575,6 +579,9 @@ void fragment() {
 	var hud = preload("res://scripts/ui/hud_shooter.gd").new()  # health, hands, ammo, prompt
 	hud.vm = self
 	add_child(hud)
+	_wheel = preload("res://scripts/ui/weapon_wheel.gd").new()  # hold Q
+	_wheel.vm = self
+	layer.add_child(_wheel)
 
 
 ## Colour and size of the hitmarker for a Zombie3D.Hit; empty = no marker.
@@ -612,7 +619,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k := (event as InputEventKey).keycode
 		if k >= KEY_1 and k <= KEY_8:
-			select(k - KEY_1)
+			var av := _avail()  # key n = the n-th weapon in the wheel
+			if k - KEY_1 < av.size():
+				pick(av[k - KEY_1])
 		elif k == KEY_R:
 			_try_reload()
 		elif k == KEY_T and cheat:
@@ -631,7 +640,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Cheats (ESC menu in any build, F9 in debug builds): every weapon, no carry
-## limit, and the mag never empties.
+## limit, and spare ammo never runs out (reloads still take their time).
 func set_cheat(on: bool) -> void:
 	cheat = on
 	if cheat:
@@ -642,7 +651,7 @@ func set_cheat(on: bool) -> void:
 
 
 func select(n: int) -> void:
-	if n == _target() or not n in _avail():
+	if n == _target() or not (n in _avail() or n == L.EMPTY):
 		return
 	_pending = n
 	_reload_left = 0.0  # switching cancels a reload, as in 2D
@@ -656,10 +665,20 @@ func _avail() -> Array:
 	return L.available(heavy, melee, cheat)
 
 
-## Next / previous selectable loadout (the wheel).
+## Picked on the Q wheel or by key: the weapon already in hand is put away
+## (empty hands), anything else is drawn.
+func pick(n: int) -> void:
+	select(L.EMPTY if n == _target() else n)
+
+
+## Next / previous selectable loadout (the mouse wheel); from empty hands, the
+## first or last.
 func _cycle(step: int) -> int:
 	var av := _avail()
-	return av[posmod(av.find(_target()) + step, av.size())]
+	var i := av.find(_target())
+	if i < 0:
+		return av[0] if step > 0 else av[-1]
+	return av[posmod(i + step, av.size())]
 
 
 ## Pick up weapon `id` and draw it: fresh ammo, or `ammo` ({mag, reserve}) when
@@ -676,6 +695,24 @@ func give(id: int, ammo := {}) -> int:
 
 func add_pistol_mag() -> void:
 	_ammo[W.PISTOL].reserve += W.get_data(W.PISTOL).mag_size
+
+
+## A medpack / bandage into the inventory; false when you already carry
+## Balance.LOOT.carry of them.
+func take_item(item: String) -> bool:
+	if items[item] >= Balance.LOOT.carry[item]:
+		return false
+	items[item] += 1
+	return true
+
+
+## Use one from the inventory (the Q wheel). Not at full health.
+func use_item(item: String) -> bool:
+	if items[item] <= 0 or _player.is_dead or _player.hp >= _player.max_hp:
+		return false
+	items[item] -= 1
+	_player.heal(Balance.LOOT.heal_medipack if item == "medpack" else Balance.LOOT.heal_bandage)
+	return true
 
 
 func _captured() -> bool:
@@ -721,6 +758,9 @@ func _prompt_text(c: Object) -> String:
 	if c.has_method("open"):
 		return "" if c.opened else "E  open crate"
 	if c.has_method("collect"):
+		var it: String = c.item()
+		if it != "" and items[it] >= Balance.LOOT.carry[it]:
+			return "E  %s - full (%d)" % [c.label(), items[it]]
 		return "E  take " + c.label()
 	if c.has_method("receive_weapon") and c.get("shooter") == _player:
 		if c.weapon_id != -1:
@@ -802,7 +842,7 @@ func _process(delta: float) -> void:
 		if _reload_left <= 0.0:
 			_reload_left = 0.0
 			L.finish_reload(_ammo[L.WEAPON[loadout]], L.data(loadout))
-	if loadout == L.UZI and _captured() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if loadout == L.UZI and _captured() and not _wheel.visible and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_trigger()
 	_update_swing(delta)
 
@@ -1077,8 +1117,7 @@ func _trigger() -> void:
 	if a.mag <= 0:
 		_try_reload()
 		return
-	if not cheat:
-		a.mag -= 1
+	a.mag -= 1
 	_cooldown = maxf(d.cooldown, 0.05)
 	_shoot(d)
 	_fire_fx(id)
@@ -1122,7 +1161,11 @@ func _try_reload() -> void:
 	if id < 0 or _reload_left > 0.0 or _pending >= 0:
 		return
 	var d := L.data(loadout)
-	if d.is_melee or not L.can_reload(_ammo[id], d):
+	if d.is_melee:
+		return
+	if cheat:  # spare ammo never runs out; you still reload
+		_ammo[id].reserve = maxi(_ammo[id].reserve, d.mag_size)
+	if not L.can_reload(_ammo[id], d):
 		return
 	_reload_total = d.reload_time
 	_reload_left = d.reload_time
@@ -1155,6 +1198,8 @@ func _shoot(d: Resource) -> void:
 	var space := get_world_3d().direct_space_state
 	var exclude: Array[RID] = [_player.get_rid()]
 	var origin := shot_origin(space, _cam.global_position, _muzzle(L.WEAPON[loadout]).origin, exclude)
+	# zombies within earshot come, the commander sees a ring, armed followers open fire
+	get_tree().call_group("noise_listeners", "hear_gunshot", origin)
 	var best := Zombie3D.Hit.NONE  # a shotgun blast shows its strongest pellet
 	for i in d.pellets:
 		var r: float = _player.reticle_radius * pow(randf(), 1.0 / 3.0)

@@ -4,6 +4,26 @@ Phase-organized history (newest first), reconstructed from git. Append a line
 here as part of finishing any meaningful change.
 
 ## Phase 10 — 3D conversion (in progress)
+- **Weapon wheel, carried medpacks, follower health, armed followers fire again
+  (2026-12-09 / 12-14, playtest).**
+  - Hold Q (`swap_weapon`) for `scripts/ui/weapon_wheel.gd` ("field kit" look: tiles on a
+    thin ring, picked from 3 mockups): weapons you carry plus the medpacks / bandages you
+    have; mouse direction picks a tile, letting go takes it. Carry rules unchanged.
+  - Only pistol + torch, the heavy and the bat are pickable (`fp_loadout.available`); hands,
+    torch alone and pistol alone are gone. Picking the weapon in hand puts it away
+    (`viewmodel.pick`). Keys 1–8 = the n-th weapon in the wheel, same put-away rule.
+  - Medpacks and bandages are carried (`Balance.LOOT.carry`: 2 / 5) and heal only when
+    used from the wheel; a full slot leaves the pickup lying there ("full" prompt).
+  - Fix: the cheat kept the mag full, so the rifle (1-round mag) never reloaded and fired
+    as fast as you click. Cheats now keep the spare ammo topped up; reloads still happen.
+  - A health bar over each follower's head (through walls; green tick = armed), and the
+    carried items above the weapon row.
+  - Fix: the first-person gun's gunshot broadcast (`noise_listeners`) had been dropped in
+    the 2026-11-13 commit, so armed followers never engaged, zombies didn't hear shots
+    and the commander's map showed no gunshot rings. Restored in `viewmodel._shoot`.
+  - Checked: `test_inventory` (armed follower fires after you fire, carry limits, wheel
+    shows only what you carry, heals / draws / puts away, keys, cheat rifle reloads, slice
+    maths), `test_fp_loadout` and `test_loot_3d` updated; screenshots of the HUD and wheel.
 - **City dressing generator (2026-12-04).** Spec + plan:
   `docs/superpowers/{specs,plans}/2026-12-04-map-dressing*`.
   - `dressing.gd` fills the city at match start from the match seed: parked / angled /
